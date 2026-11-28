@@ -3,6 +3,7 @@
 use super::*;
 use gpui::ClickEvent;
 use std::sync::Arc;
+use ui::context_menu::SecondaryPress as _;
 
 /// How far a press may travel before its release is a drag, not a click on a
 /// picture.
@@ -98,9 +99,9 @@ pub(super) fn image(
                 })
             })
             .when_some(overlay.image_menu.cloned(), |el, on_menu| {
-                el.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+                el.on_secondary_press(move |position, window, cx| {
                     cx.stop_propagation();
-                    on_menu(ix, event.position, window, cx);
+                    on_menu(ix, *position, window, cx);
                 })
             })
             .children(overlay.layouts.map(|layouts| {

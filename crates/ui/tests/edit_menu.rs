@@ -1,8 +1,8 @@
-//! A field's right-click menu.
+//! A field's menu, opened by a right press or a long press.
 
 use gpui::{
-    Context, Entity, Focusable, Modifiers, MouseButton, Render, TestAppContext, VisualTestContext,
-    Window, div, prelude::*, px,
+    Context, Entity, Focusable, LongPressEvent, Modifiers, MouseButton, Render, TestAppContext,
+    TouchPhase, VisualTestContext, Window, div, prelude::*, px,
 };
 use theme::{Appearance, Theme};
 use ui::{
@@ -92,4 +92,19 @@ fn rows_name_the_edits_past_the_separator() {
     assert_eq!(Edit::at(&[2]), Some(Edit::Paste));
     assert_eq!(Edit::at(&[3]), None);
     assert_eq!(Edit::at(&[4]), Some(Edit::SelectAll));
+}
+
+#[gpui::test]
+fn a_long_press_opens_the_menu_a_right_press_does(cx: &mut TestAppContext) {
+    let (_, mut cx) = open(cx);
+    let at = gpui::point(px(20.0), px(15.0));
+    for phase in [TouchPhase::Started, TouchPhase::Ended] {
+        cx.simulate_event(LongPressEvent {
+            phase,
+            start_position: at,
+            position: at,
+        });
+    }
+    cx.run_until_parked();
+    assert!(cx.debug_bounds("text-field-menu/Copy").is_some());
 }

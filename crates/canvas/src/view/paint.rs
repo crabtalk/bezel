@@ -211,14 +211,13 @@ impl CanvasView {
                 .cursor_grab()
                 .on_any_mouse_down(
                     cx.listener(move |this, event: &MouseDownEvent, window, cx| {
-                        if event.button == MouseButton::Right {
-                            this.request_context_menu(event, window, cx);
-                        } else {
+                        if event.button != MouseButton::Right {
                             cx.stop_propagation();
                             this.press(event, Hit::Node(id.clone()), window, cx);
                         }
                     }),
                 )
+                .on_secondary_press(cx.listener(Self::request_context_menu))
         });
 
         // The box is the canvas's; everything painted inside it is the kind's.

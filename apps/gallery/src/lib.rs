@@ -21,7 +21,7 @@ use theme::{
 };
 use ui::{
     combobox::Combobox,
-    context_menu::{ContextMenu, Place},
+    context_menu::{ContextMenu, Place, SecondaryPress as _},
     control_bar::{self, Shape as ControlBarShape},
     date::{Calendar, Date},
     floating::{self, Floating},

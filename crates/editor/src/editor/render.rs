@@ -1,7 +1,7 @@
 use super::*;
 use crate::AppExt as _;
 use std::rc::Rc;
-use ui::AppExt as _;
+use ui::{AppExt as _, context_menu::SecondaryPress as _};
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -116,26 +116,25 @@ impl Render for Editor {
                     window.prevent_default();
                 }),
             )
-            .on_mouse_down(
-                MouseButton::Right,
-                cx.listener(|this, event: &gpui::MouseDownEvent, window, cx| {
+            .on_secondary_press(cx.listener(
+                |this, position: &gpui::Point<gpui::Pixels>, window, cx| {
                     if this.blocks()
                         && let Some((block, Part::Cell { row, column })) =
-                            this.layouts.cell_at(event.position)
+                            this.layouts.cell_at(*position)
                     {
                         this.table_menu.open(Dropped::new(
                             (block, TableTarget::Cell { row, column }),
-                            event.position,
+                            *position,
                         ));
                         this.focus_handle.focus(window, cx);
                     } else {
-                        this.right_pressed(event.position, window, cx);
+                        this.right_pressed(*position, window, cx);
                     }
                     window.prevent_default();
                     cx.stop_propagation();
                     cx.notify();
-                }),
-            )
+                },
+            ))
             // The drag has to be tracked from the container rather than from a
             // payload: a text selection has nothing to carry, and gpui's drag
             // payload is for things being dropped somewhere.

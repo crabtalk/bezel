@@ -20,14 +20,40 @@ use crate::{
     popover::{self, Popup},
 };
 use gpui::{
-    AnyElement, Context, Div, FocusHandle, Pixels, Point, SharedString, StatefulInteractiveElement,
-    Window, prelude::*,
+    AnyElement, App, Context, Div, FocusHandle, MouseButton, Pixels, Point, SharedString,
+    StatefulInteractiveElement, TouchPhase, Window, prelude::*,
 };
 use std::rc::Rc;
 use theme::Theme;
 
 /// The key context an open menu claims.
 pub const KEY_CONTEXT: &str = "ContextMenu";
+
+/// The press that asks an element for its menu: a right press with a pointer,
+/// a long press on touch. The listener gets where it landed, in window
+/// coordinates. A long press it answers is claimed, so nothing under it acts
+/// on the same touch.
+pub trait SecondaryPress: InteractiveElement + Sized {
+    fn on_secondary_press(
+        self,
+        listener: impl Fn(&Point<Pixels>, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        let listener = Rc::new(listener);
+        let long = listener.clone();
+        self.on_mouse_down(MouseButton::Right, move |event, window, cx| {
+            listener(&event.position, window, cx)
+        })
+        .on_long_press(move |event, window, cx| {
+            if event.phase == TouchPhase::Started {
+                window.prevent_default();
+                cx.stop_propagation();
+                long(&event.position, window, cx);
+            }
+        })
+    }
+}
+
+impl<E: InteractiveElement> SecondaryPress for E {}
 
 /// What choosing a row runs, given the row's path into the items.
 type OnChoose<V> = Rc<dyn Fn(&mut V, &[usize], &mut Window, &mut Context<V>)>;

@@ -129,13 +129,13 @@ impl CanvasView {
 
     pub(super) fn request_context_menu(
         &mut self,
-        event: &MouseDownEvent,
+        position: &Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
         self.stop_editing(window, cx);
         self.sync_document(cx);
-        let item = self.item_at(event.position);
+        let item = self.item_at(*position);
         match &item {
             Some(Item::Node(id)) if !self.editor.selected_nodes().contains(&id.as_str()) => {
                 self.update_editor(cx, |editor| editor.select(Some(id.clone())));
@@ -147,8 +147,8 @@ impl CanvasView {
         }
         window.focus(&self.focus, cx);
         cx.emit(CanvasEvent::ContextMenu {
-            position: event.position,
-            at: self.canvas_point(event.position),
+            position: *position,
+            at: self.canvas_point(*position),
             item,
         });
         cx.stop_propagation();

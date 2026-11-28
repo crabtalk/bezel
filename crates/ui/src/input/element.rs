@@ -1,7 +1,7 @@
 //! Shaping and painting: runs, rows, selection and caret.
 
 use super::*;
-use crate::AppExt as _;
+use crate::{AppExt as _, context_menu::SecondaryPress as _};
 
 /// What gets painted, and whether it is the placeholder — which is the only
 /// reason the colour differs.
@@ -302,7 +302,7 @@ impl Render for TextField {
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::copy))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-            .on_mouse_down(MouseButton::Right, cx.listener(Self::on_right_mouse_down))
+            .on_secondary_press(cx.listener(Self::on_secondary_press))
             .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_scroll(cx.listener(Self::on_scroll_wheel))
