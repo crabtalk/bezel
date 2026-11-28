@@ -2,7 +2,7 @@ use gpui::{
     Bounds, Context, Modifiers, MouseButton, Render, TestAppContext, VisualTestContext, Window,
     div, point, prelude::*, px, size,
 };
-use theme::{SelectionMaterial, Theme};
+use theme::{Glass, SelectionMaterial, SurfaceStyle, Theme};
 use ui::{surface, tabs};
 
 struct Controls {
@@ -134,6 +134,50 @@ fn selections_without_ids_paint_their_fill_rather_than_share_a_material(cx: &mut
                 .any(|quad| quad.background == fill)
         );
         assert!(window.rendered_scene().native_materials.is_empty());
+    });
+}
+
+struct Headless;
+
+impl Render for Headless {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.native_surfaces.materials = false;
+        let theme = Theme::of(cx);
+        div()
+            .flex()
+            .child(surface::of(
+                "headless-glass",
+                SurfaceStyle::Glass(Glass::Regular),
+                |_, _, _| div().w(px(100.)).h(px(40.)).rounded(px(12.)),
+            ))
+            .child(
+                tabs::chip(theme, tabs::State::Focused)
+                    .id("headless-tab")
+                    .w(px(100.))
+                    .child("Tab"),
+            )
+    }
+}
+
+#[gpui::test]
+fn glass_without_native_materials_is_the_renderers(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        Theme::install_custom(
+            Theme {
+                glass: true,
+                ..Theme::light()
+            },
+            cx,
+        )
+    });
+    let window = cx.add_window(|_, _| Headless);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(300.), px(80.)));
+    visual.run_until_parked();
+    visual.update(|window, _| {
+        let scene = window.rendered_scene();
+        assert!(scene.native_materials.is_empty());
+        assert_eq!(scene.backdrop_blurs.len(), 2);
     });
 }
 

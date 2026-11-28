@@ -69,7 +69,8 @@ pub fn native_selection_on_chrome(theme: &Theme) -> bool {
     theme.glass && theme.selection_material == theme::SelectionMaterial::Glass
 }
 
-/// A control whose selected background uses the platform material.
+/// A control whose selected background uses the platform material, or the
+/// renderer's glass where the window has no native materials.
 ///
 /// The material is keyed by the control's element id, which must be unique in
 /// the window: two materials with one id drop the whole frame. A control with
@@ -126,7 +127,9 @@ impl RenderOnce for Control {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let id = match Element::id(&self.inner) {
             Some(id)
-                if self.selected && window.native_surfaces.materials && Theme::of(cx).glass =>
+                if self.selected
+                    && (window.native_surfaces.materials && Theme::of(cx).glass
+                        || lensed(Theme::of(cx))) =>
             {
                 id
             }
@@ -188,7 +191,6 @@ type Selection =
 
 type Content = dyn FnOnce(&Theme, &mut Window, &mut App) -> (Corners<AbsoluteLength>, AnyElement);
 
-#[cfg(not(target_os = "macos"))]
 struct Optics {
     spec: theme::SurfaceSpec,
     magnify: f32,
@@ -205,7 +207,6 @@ pub struct Surface {
     child: Option<AnyElement>,
     material: MaterialState,
     selection: Option<Box<Selection>>,
-    #[cfg(not(target_os = "macos"))]
     optics: Option<Optics>,
 }
 
@@ -243,13 +244,11 @@ impl Surface {
             child: None,
             material: MaterialState::default(),
             selection: None,
-            #[cfg(not(target_os = "macos"))]
             optics: None,
         }
     }
 
-    /// Override optical parameters on renderer-backed platforms.
-    #[cfg(not(target_os = "macos"))]
+    /// Override the optical parameters of the renderer's glass.
     pub fn optics(mut self, theme: &Theme, style: SurfaceStyle) -> Self {
         self.optics = Some(Optics {
             spec: style.spec(theme),
@@ -283,6 +282,37 @@ impl Surface {
             bottom_left: self.corners.bottom_left.to_pixels(rem),
         }
         .clamp_radii_for_quad_size(bounds.size)
+    }
+
+    /// The renderer's glass over `bounds`, and its shadow where `spec` casts
+    /// one: what a surface paints where the window has no native materials.
+    fn paint_lens(
+        &self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+        spec: theme::SurfaceSpec,
+        theme: &Theme,
+        window: &mut Window,
+    ) {
+        let extent = f32::from(bounds.size.width.min(bounds.size.height));
+        let optics = self.optics.as_ref();
+        let effect = gpui::GlassEffect {
+            blur_radius: gpui::px(spec.blur),
+            lens: gpui::px(spec.rim.min(extent / 2.)),
+            reach: gpui::px(spec.reach.min(extent / 2.)),
+            gain: spec.gain,
+            saturation: spec.saturation,
+            magnify: optics.map_or(theme.glass_magnify, |optics| optics.magnify),
+            dispersion: optics.map_or(theme.glass_dispersion, |optics| optics.dispersion),
+            tint: self.tint.unwrap_or(spec.tint),
+            edge: spec.edge,
+            edge_width: gpui::px(spec.edge_width),
+            edge_aa: gpui::px(spec.edge_aa),
+        };
+        window.paint_backdrop_blur(bounds, corners, effect);
+        if spec.shadow {
+            window.paint_drop_shadows_outside(bounds, corners, &theme::surface_shadows());
+        }
     }
 }
 
@@ -381,6 +411,18 @@ impl Element for Surface {
                     });
                     return;
                 }
+                if lensed(&theme)
+                    && let Some((placed, radius)) = placed
+                {
+                    let spec = SurfaceStyle::Glass(theme::Glass::Regular).spec(&theme);
+                    window.paint_layer(|window| {
+                        self.paint_lens(placed, Corners::all(radius), spec, &theme, window);
+                        window.with_content_mask(Some(gpui::ContentMask::new(bounds)), |window| {
+                            self.child.as_mut().unwrap().paint(window, cx);
+                        });
+                    });
+                    return;
+                }
                 self.child.as_mut().unwrap().paint(window, cx);
                 return;
             }
@@ -420,40 +462,11 @@ impl Element for Surface {
                 return;
             };
             let spec = style.spec(&theme);
-            #[cfg(not(target_os = "macos"))]
             let spec = self.optics.as_ref().map_or(spec, |optics| optics.spec);
             let tint = self.tint.unwrap_or(spec.tint);
-            #[cfg(not(target_os = "macos"))]
             if lensed(&theme) {
-                let extent = f32::from(bounds.size.width.min(bounds.size.height));
-                let effect = gpui::GlassEffect {
-                    blur_radius: gpui::px(spec.blur),
-                    lens: gpui::px(spec.rim.min(extent / 2.)),
-                    reach: gpui::px(spec.reach.min(extent / 2.)),
-                    gain: spec.gain,
-                    saturation: spec.saturation,
-                    magnify: self
-                        .optics
-                        .as_ref()
-                        .map_or(theme.glass_magnify, |optics| optics.magnify),
-                    dispersion: self
-                        .optics
-                        .as_ref()
-                        .map_or(theme.glass_dispersion, |optics| optics.dispersion),
-                    tint,
-                    edge: spec.edge,
-                    edge_width: gpui::px(spec.edge_width),
-                    edge_aa: gpui::px(spec.edge_aa),
-                };
                 window.paint_layer(|window| {
-                    window.paint_backdrop_blur(bounds, corners, effect);
-                    if spec.shadow {
-                        window.paint_drop_shadows_outside(
-                            bounds,
-                            corners,
-                            &theme::surface_shadows(),
-                        );
-                    }
+                    self.paint_lens(bounds, corners, spec, &theme, window);
                     self.child.as_mut().unwrap().paint(window, cx);
                 });
                 return;
