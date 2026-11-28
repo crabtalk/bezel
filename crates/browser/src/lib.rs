@@ -3,7 +3,8 @@
 //! macOS participates in native/GPU scene composition, including content masks
 //! and overlay stacking. Windows imports WebView2 capture textures. On the web,
 //! [`Frame`] hosts an iframe above the canvas. Native browsing is unavailable on
-//! Linux.
+//! Linux and iOS: a [`WebView`] there reports [`WebViewEvent::Error`] and stays
+//! disabled.
 
 #[cfg(target_family = "wasm")]
 mod frame;
