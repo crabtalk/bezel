@@ -474,6 +474,14 @@ pub const FOUNDATIONS: &[Group] = &[
         ],
     },
     Group {
+        title: "Automation",
+        sections: &[section(
+            "automation",
+            "Automation",
+            "crates/ui/src/automation.rs",
+        )],
+    },
+    Group {
         title: "Motion",
         sections: &[
             section("motion-curves", "Curves", "crates/motion/src/lib.rs"),

@@ -79,6 +79,7 @@ impl RenderOnce for TabBar {
             .unwrap_or_else(|| self.row.flex_1().track_scroll(&handle).into_any_element());
         let mut frame = div()
             .id(self.id)
+            .role(gpui::Role::TabList)
             .relative()
             .min_w_0()
             .min_h_0()

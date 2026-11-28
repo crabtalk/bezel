@@ -18,6 +18,7 @@ use gpui::App;
 /// painting gpui, component library or not.
 pub use icons;
 
+pub mod automation;
 pub mod color;
 pub mod combobox;
 pub mod context_menu;
