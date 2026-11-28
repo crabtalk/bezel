@@ -33,16 +33,17 @@ fn main() {
             Menu::new("hello").items([MenuItem::action("Quit", Quit)]),
         ]);
         let bounds = Bounds::centered(None, size(px(520.0), px(360.0)), cx);
-        cx.open_window(
-            WindowOptions {
-                window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
-            },
-            |window, cx| {
-                theme::appearance::observe_window(window, cx).detach();
-                cx.new(Hello::new)
-            },
-        )
+        let theme = Theme::of(cx);
+        let options = WindowOptions {
+            window_bounds: Some(WindowBounds::Windowed(bounds)),
+            window_background: theme.window_background_appearance(),
+            window_background_blur: theme.window_blur.into(),
+            ..Default::default()
+        };
+        cx.open_window(options, |window, cx| {
+            theme::appearance::observe_window(window, cx).detach();
+            cx.new(Hello::new)
+        })
         .unwrap();
         cx.activate(true);
     });

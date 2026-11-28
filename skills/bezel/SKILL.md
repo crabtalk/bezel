@@ -68,6 +68,12 @@ gpui_platform::application().run(|cx: &mut App| {
     theme::appearance::init(AppearanceMode::System, cx);  // Theme::of(cx) panics without it
     focus::init(cx);                              // tab order, enter/space activation
     cx.set_menus(vec![Menu::new("app").items([MenuItem::action("Quit", Quit)])]);
+    let theme = Theme::of(cx);
+    let opts = WindowOptions {
+        window_background: theme.window_background_appearance(),  // follows Brand::vibrancy
+        window_background_blur: theme.window_blur.into(),
+        ..Default::default()
+    };
     cx.open_window(opts, |window, cx| {
         theme::appearance::observe_window(window, cx).detach();  // repaint on light/dark flip
         cx.new(Root::new)
@@ -118,6 +124,10 @@ gpui_platform::application().run(|cx: &mut App| {
   `theme.icon(glyph::Search)` carries a tone and a ladder step already;
   `icons::icon(..)` is the bare builder and needs both.
 - **Fade keys must be unique.** Two elements sharing one trade hover animations.
+- **Native material ids must be unique in the window.** Two glass surfaces or
+  selected `surface::Control`s with one id drop the whole frame, reported only
+  to the `log`: install a logger, or the window is simply empty. A `Control`
+  without an id paints its fill, never glass.
 
 ## When bezel is the thing that is wrong
 
