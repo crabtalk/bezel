@@ -1072,7 +1072,6 @@ name = "bezel-theme"
 version = "0.2.32"
 dependencies = [
  "bezel-gpui",
- "objc",
  "serde",
  "serde_json",
  "toml 0.8.23",

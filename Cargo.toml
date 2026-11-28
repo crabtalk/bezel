@@ -105,11 +105,6 @@ gpui_web = { package = "bezel-gpui-web", version = "0.3.33" }
 gpui_shared_string = { package = "bezel-gpui-shared-string", version = "0.3.33" }
 
 [workspace.lints.rust]
-# The objc 0.2 macros expand `cfg(feature = "cargo-clippy")` checks; declare
-# the value so rustc's check-cfg pass doesn't warn on every msg_send! site.
-unexpected_cfgs = { level = "warn", check-cfg = [
-    'cfg(feature, values("cargo-clippy"))',
-] }
 
 # profiles
 [profile.dev]
