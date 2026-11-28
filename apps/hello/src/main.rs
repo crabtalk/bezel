@@ -4,8 +4,8 @@
 
 use bezel::{
     gpui::{
-        App, AppContext as _, Bounds, Context, FocusHandle, Menu, MenuItem, Window, WindowBounds,
-        WindowOptions, actions, div, prelude::*, px, size,
+        App, AppContext as _, Bounds, Context, FocusHandle, Menu, MenuItem, Role, Toggled, Window,
+        WindowBounds, WindowOptions, actions, div, prelude::*, px, size,
     },
     theme::{self, Appearance, TextStyle, Theme, Typeset, appearance::AppearanceMode},
     ui::{
@@ -101,7 +101,13 @@ impl Render for Hello {
                 .child(focus::pressable(
                     theme,
                     &self.toggle,
-                    theme.toggle(dark).id("theme").cursor_pointer(),
+                    theme
+                        .toggle(dark)
+                        .id("theme")
+                        .role(Role::Switch)
+                        .aria_label("Dark appearance")
+                        .aria_toggled(if dark { Toggled::True } else { Toggled::False })
+                        .cursor_pointer(),
                     true,
                     cx.listener(move |_, _, _, cx| flip(cx)),
                 )),

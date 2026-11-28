@@ -120,6 +120,11 @@ fn main() {
 `Theme::of(cx)` and builds elements through the `widgets` traits. Run
 `cargo run -p hello` and read `apps/hello/src/main.rs` for the rest.
 
+On iOS, `apps/hello/ios/run.sh --launch` builds the same app for the
+simulator (`rustup target add aarch64-apple-ios-sim` first), bundles it, and
+launches it in a simulator without opening Simulator.app. `--device` builds
+for a phone, signed with `$IOS_SIGN_IDENTITY`.
+
 ## Agents
 
 The doc pages ship in the `bezel` crate under `docs/`, at the version a project
