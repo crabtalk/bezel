@@ -178,6 +178,61 @@ fn glass_without_native_materials_is_the_renderers(cx: &mut TestAppContext) {
         let scene = window.rendered_scene();
         assert!(scene.native_materials.is_empty());
         assert_eq!(scene.backdrop_blurs.len(), 2);
+        let painted = surface::Backdrop::painted(window);
+        assert_eq!(painted.len(), 2);
+        assert!(painted.iter().all(|backdrop| {
+            backdrop.kind == surface::BackdropKind::Renderer { lens: true } && backdrop.id.is_none()
+        }));
+    });
+}
+
+struct Clipped;
+
+impl Render for Clipped {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.native_surfaces.materials = true;
+        let theme = Theme::of(cx);
+        div().p(px(20.)).child(
+            div()
+                .w(px(80.))
+                .overflow_hidden()
+                .debug_selector(|| "clip".into())
+                .child(
+                    tabs::chip(theme, tabs::State::Focused)
+                        .id("clipped-tab")
+                        .w(px(80.))
+                        .debug_selector(|| "tab".into())
+                        .child("Tab"),
+                ),
+        )
+    }
+}
+
+#[gpui::test]
+fn painted_backdrops_report_each_box_and_the_clip_it_painted_under(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        Theme::install_custom(
+            Theme {
+                glass: true,
+                ..Theme::dark()
+            },
+            cx,
+        )
+    });
+    let window = cx.add_window(|_, _| Clipped);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(300.), px(80.)));
+    visual.run_until_parked();
+    let tab = visual.debug_bounds("tab").unwrap();
+    let clip = visual.debug_bounds("clip").unwrap();
+    visual.update(|window, _| {
+        let painted = surface::Backdrop::painted(window);
+        assert_eq!(painted.len(), 1);
+        let backdrop = &painted[0];
+        assert!(matches!(backdrop.kind, surface::BackdropKind::Native(_)));
+        assert!(backdrop.id.is_some());
+        assert_eq!(backdrop.bounds, tab);
+        assert_eq!(backdrop.clip, clip);
     });
 }
 

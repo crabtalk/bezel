@@ -8,6 +8,69 @@ use gpui::{
 };
 use theme::{Appearance, SurfaceStyle, Theme};
 
+/// One backdrop a window's last frame painted: a native material, or the
+/// renderer's blur where the window has none. Boxes are in window pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Backdrop {
+    pub kind: BackdropKind,
+    /// The material's element id. A renderer blur carries none.
+    pub id: Option<GlobalElementId>,
+    pub bounds: Bounds<Pixels>,
+    /// The content mask in force where it painted; a native material's
+    /// shadow is cut at its edge.
+    pub clip: Bounds<Pixels>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum BackdropKind {
+    Native(MaterialStyle),
+    /// `lens` is whether it refracts at the rim, as glass does, rather than
+    /// a flat frost.
+    Renderer {
+        lens: bool,
+    },
+}
+
+impl Backdrop {
+    /// Every backdrop in `window`'s last frame, cached views' replayed paint
+    /// included, in paint order.
+    pub fn painted(window: &Window) -> Vec<Self> {
+        let scale = window.scale_factor();
+        let unscaled =
+            |bounds: Bounds<gpui::ScaledPixels>| bounds.map(|value| gpui::px(value.0 / scale));
+        let mut painted: Vec<_> = window
+            .native_materials()
+            .iter()
+            .map(|material| {
+                (
+                    material.order,
+                    Self {
+                        kind: BackdropKind::Native(material.style),
+                        id: Some(material.id.clone()),
+                        bounds: unscaled(material.bounds),
+                        clip: unscaled(material.content_mask.bounds),
+                    },
+                )
+            })
+            .chain(window.backdrop_blurs().iter().map(|blur| {
+                (
+                    blur.order,
+                    Self {
+                        kind: BackdropKind::Renderer {
+                            lens: blur.lens.0 > 0.,
+                        },
+                        id: None,
+                        bounds: unscaled(blur.bounds),
+                        clip: unscaled(blur.content_mask.bounds),
+                    },
+                )
+            }))
+            .collect();
+        painted.sort_by_key(|(order, _)| *order);
+        painted.into_iter().map(|(_, backdrop)| backdrop).collect()
+    }
+}
+
 /// Build a styled card inside its material's content appearance.
 pub fn of<E: Styled + IntoElement>(
     id: impl Into<ElementId>,

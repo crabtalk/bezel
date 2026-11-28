@@ -32,6 +32,7 @@ surface::of("preview", SurfaceStyle::Glass(Glass::Clear), move |_, _, _| {
 - `surface::group` groups related glass surfaces without merging their shapes. `surface::layered` gives a GPU overlay a separate draw order.
 - On macOS the glass casts the platform's own shadow, which no setting turns off. A native surface is clipped to the content mask in force where it paints, so an ancestor that clips cuts its shadow at that edge.
 - Menus, dialogs, sheets and tooltips use `theme.popover_surface`.
+- `surface::Backdrop::painted(window)` lists every backdrop the last frame painted, cached views included: native or the renderer's, its element id, its box and the clip it painted under. `window.composition_error()` says why the platform refused the last frame, which it then did not present.
 
 ## Selection
 
