@@ -9,20 +9,28 @@ A gpui component library, SwiftUI-lean. Style flows through the environment —
 components read `Theme::of(cx)` at paint time. There are no color, font or size
 parameters, and that is the thing to internalise before writing a call.
 
-## Fetch the page before writing the call
+## Read the page before writing the call
 
-Every doc page is served as markdown. A page gives the common call and the
-caveats a caller must uphold; it lists no signatures. Get those from the
-crate's docs.rs page, which every doc page links, or from the crate source.
-Signatures are wrong to guess.
+A page gives the common call and the caveats a caller must uphold; it lists no
+signatures. Get those from the crate source or its docs.rs page. Signatures are
+wrong to guess.
 
-| want | fetch |
-| --- | --- |
-| the index of every page | `https://bezel.gallery/llms.txt` |
-| one component | `https://bezel.gallery/docs/<slug>.md` |
-| all of it, one file | `https://bezel.gallery/llms-full.txt` |
+The pages ship inside the `bezel` crate, at the version the project builds
+against. Cargo finds them for a registry, git or path dependency alike:
 
-Slugs by group — fetch the one you need:
+```sh
+docs=$(cargo metadata --format-version 1 \
+  | jq -r '.packages[] | select(.name == "bezel") | .manifest_path' \
+  | xargs dirname)/docs
+grep -m1 '^description:' "$docs"/*.md   # the index, one line per page
+cat "$docs/<slug>.md"                     # one page
+```
+
+Outside a project, the same pages are at `https://bezel.gallery/docs/<slug>.md`,
+indexed by `https://bezel.gallery/llms.txt` and joined in
+`https://bezel.gallery/llms-full.txt`. Those follow the latest release.
+
+Slugs by group — read the one you need:
 
 - **Style** theme, color, typography, layout, material
 - **Motion** motion-curves, motion-catalog
