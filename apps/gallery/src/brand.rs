@@ -419,14 +419,13 @@ use bezel::ui;
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        ui::register_fonts(cx).ok();
         {brand}
-        theme::appearance::init(theme::appearance::AppearanceMode::System, cx);
+        ui::init(theme::appearance::AppearanceMode::System, cx).ok();
         let bounds = Bounds::centered(None, size(px(520.0), px(360.0)), cx);
         cx.open_window(
             WindowOptions {
                 window_bounds: Some(WindowBounds::Windowed(bounds)),
-                ..Default::default()
+                ..Theme::of(cx).window_options()
             },
             |window, cx| {
                 theme::appearance::observe_window(window, cx).detach();

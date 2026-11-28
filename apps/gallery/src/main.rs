@@ -17,10 +17,9 @@ use theme::{Theme, appearance};
 fn main() {
     let section = std::env::args().nth(1);
     gpui_platform::application().run(move |cx: &mut App| {
-        if let Err(err) = ui::register_fonts(cx) {
+        if let Err(err) = ui::init(appearance::AppearanceMode::System, cx) {
             eprintln!("FONT REGISTRATION FAILED: {err:?}");
         }
-        appearance::init(appearance::AppearanceMode::System, cx);
         gallery::init(cx);
         cx.bind_keys([
             // The chords zed's own keymap carries for these two.

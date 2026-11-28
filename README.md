@@ -55,7 +55,7 @@ hue for the greys, one for the accent, one base radius:
 use bezel::theme::AppExt as _;
 use bezel::theme::{Brand, Tint};
 
-// before appearance::init
+// before ui::init
 cx.set_brand(Brand {
         tint: Tint::new(257.417, 0.046),
         accent: Tint::new(276.935, 0.182),
@@ -95,15 +95,15 @@ use bezel::ui;
 fn main() {
     gpui_platform::application()
         .run(|cx: &mut App| {
-            if let Err(err) = ui::register_fonts(cx) {
+            // Fonts, the appearance, and every component's keys.
+            if let Err(err) = ui::init(theme::appearance::AppearanceMode::System, cx) {
                 eprintln!("FONT REGISTRATION FAILED: {err:?}");
             }
-            theme::appearance::init(theme::appearance::AppearanceMode::System, cx);
             let bounds = Bounds::centered(None, size(px(520.0), px(360.0)), cx);
             cx.open_window(
                 WindowOptions {
                     window_bounds: Some(WindowBounds::Windowed(bounds)),
-                    ..Default::default()
+                    ..Theme::of(cx).window_options()
                 },
                 |window, cx| {
                     theme::appearance::observe_window(window, cx).detach();
@@ -122,8 +122,10 @@ fn main() {
 
 ## Agents
 
-Every doc page is served as markdown — append `.md` to any docs URL, or take the
-whole corpus from [llms.txt](https://bezel.gallery/llms.txt) and
+The doc pages ship in the `bezel` crate under `docs/`, at the version a project
+builds against. Online, every page is served as markdown — append `.md` to any
+docs URL, or take the whole corpus from
+[llms.txt](https://bezel.gallery/llms.txt) and
 [llms-full.txt](https://bezel.gallery/llms-full.txt).
 
 [`skills/`](skills) holds two agent skills, plain `SKILL.md` files any agent that

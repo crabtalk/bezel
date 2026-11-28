@@ -19,12 +19,10 @@ actions!(hello, [Quit]);
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        if let Err(err) = ui::register_fonts(cx) {
+        // Fonts, the appearance, and every component's keys.
+        if let Err(err) = ui::init(AppearanceMode::System, cx) {
             eprintln!("FONT REGISTRATION FAILED: {err:?}");
         }
-        theme::appearance::init(theme::appearance::AppearanceMode::System, cx);
-        // Tab order and `enter`/`space` activation for focused controls.
-        focus::init(cx);
         // Without a menu item `cmd-q` does nothing — a gpui app gets no
         // menu for free, the standard ones come from a nib and there is
         // no nib here.
@@ -33,12 +31,9 @@ fn main() {
             Menu::new("hello").items([MenuItem::action("Quit", Quit)]),
         ]);
         let bounds = Bounds::centered(None, size(px(520.0), px(360.0)), cx);
-        let theme = Theme::of(cx);
         let options = WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
-            window_background: theme.window_background_appearance(),
-            window_background_blur: theme.window_blur.into(),
-            ..Default::default()
+            ..Theme::of(cx).window_options()
         };
         cx.open_window(options, |window, cx| {
             theme::appearance::observe_window(window, cx).detach();

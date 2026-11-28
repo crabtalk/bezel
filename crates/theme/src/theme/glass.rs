@@ -1,7 +1,7 @@
 //! Glass recipes: translucent chrome over the blurred window background, and
 //! the modal scrim.
 
-use gpui::{Hsla, WindowBackgroundAppearance, hsla};
+use gpui::{Hsla, WindowBackgroundAppearance, WindowOptions, hsla};
 
 use crate::{Appearance, Material, color, paint, theme::Theme};
 
@@ -130,6 +130,18 @@ impl Theme {
             (false, _) => WindowBackgroundAppearance::Opaque,
             (true, true) => WindowBackgroundAppearance::MicaBackdrop,
             (true, false) => WindowBackgroundAppearance::Blurred,
+        }
+    }
+
+    /// A window's options with its background and blur set from the theme,
+    /// for `WindowOptions { window_bounds, ..theme.window_options() }`. Keep
+    /// `appearance::observe_window` on the window, which puts both back after
+    /// a theme change.
+    pub fn window_options(&self) -> WindowOptions {
+        WindowOptions {
+            window_background: self.window_background_appearance(),
+            window_background_blur: self.window_blur.into(),
+            ..Default::default()
         }
     }
 }

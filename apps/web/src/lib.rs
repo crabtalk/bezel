@@ -122,11 +122,10 @@ pub fn start() {
     let handle = Application::with_platform(platform)
         .with_http_client(http_client)
         .run_embedded(move |cx: &mut App| {
-            if let Err(err) = ui::register_fonts(cx) {
+            cx.set_palette(palette);
+            if let Err(err) = ui::init(AppearanceMode::System, cx) {
                 log::error!("font registration failed: {err:?}");
             }
-            cx.set_palette(palette);
-            appearance::init(AppearanceMode::System, cx);
             gallery::init(cx);
             let bounds = Bounds::centered(None, size(px(1000.0), px(860.0)), cx);
             let window = cx
