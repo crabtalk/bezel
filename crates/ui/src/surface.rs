@@ -70,6 +70,10 @@ pub fn native_selection_on_chrome(theme: &Theme) -> bool {
 }
 
 /// A control whose selected background uses the platform material.
+///
+/// The material is keyed by the control's element id, which must be unique in
+/// the window: two materials with one id drop the whole frame. A control with
+/// no id paints its own background instead.
 #[derive(gpui::IntoElement)]
 pub struct Control {
     inner: Div,
@@ -120,10 +124,14 @@ impl StatefulInteractiveElement for Control {}
 
 impl RenderOnce for Control {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        if !self.selected || !window.native_surfaces.materials || !Theme::of(cx).glass {
-            return self.inner.into_any_element();
-        }
-        let id = Element::id(&self.inner).unwrap_or_else(|| "selection-material".into());
+        let id = match Element::id(&self.inner) {
+            Some(id)
+                if self.selected && window.native_surfaces.materials && Theme::of(cx).glass =>
+            {
+                id
+            }
+            _ => return self.inner.into_any_element(),
+        };
         let corners = corners_of(&mut self.inner);
         self.inner.style().background = None;
         self.inner.style().box_shadow = Some(Vec::new());

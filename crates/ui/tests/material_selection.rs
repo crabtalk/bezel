@@ -96,6 +96,47 @@ fn tabs_asked_for_a_fill_paint_the_themed_selection(cx: &mut TestAppContext) {
     });
 }
 
+struct Unnamed;
+
+impl Render for Unnamed {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        window.native_surfaces.materials = true;
+        let theme = Theme::of(cx);
+        div().flex().children((0..2).map(|_| {
+            tabs::chip(theme, tabs::State::Focused)
+                .w(px(100.))
+                .child("Tab")
+        }))
+    }
+}
+
+#[gpui::test]
+fn selections_without_ids_paint_their_fill_rather_than_share_a_material(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        Theme::install_custom(
+            Theme {
+                glass: true,
+                ..Theme::dark()
+            },
+            cx,
+        )
+    });
+    let window = cx.add_window(|_, _| Unnamed);
+    let mut visual = VisualTestContext::from_window(window.into(), cx);
+    visual.simulate_resize(size(px(300.), px(80.)));
+    visual.run_until_parked();
+    visual.update(|window, cx| {
+        let fill = Theme::of(cx).card_selected_bg().into();
+        assert!(
+            window
+                .painted_quads()
+                .iter()
+                .any(|quad| quad.background == fill)
+        );
+        assert!(window.rendered_scene().native_materials.is_empty());
+    });
+}
+
 struct MovingSelection {
     clipped: bool,
 }
