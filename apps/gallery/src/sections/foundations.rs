@@ -1,6 +1,9 @@
 use crate::*;
 use theme::AppExt as _;
 
+/// The automation demo's controls, as an agent names them.
+const AUTOMATION_NAMES: [&str; 4] = ["General", "Members", "Project name", "Read the window"];
+
 impl Gallery {
     pub(crate) fn foundations(
         &mut self,
@@ -429,9 +432,89 @@ impl Gallery {
                     .into_any_element()
             }
 
+            "automation" => {
+                let demo = &self.foundations.automation;
+                let tab = |key: &'static str| {
+                    let state = if demo.tab == key {
+                        ui::tabs::State::Front
+                    } else {
+                        ui::tabs::State::Resting
+                    };
+                    ui::tabs::tab(&theme, key, ui::tabs::Label::new(key), state).on_click(
+                        cx.listener(move |gallery, _, _, cx| {
+                            gallery.foundations.automation.tab = key;
+                            cx.notify();
+                        }),
+                    )
+                };
+                let read = demo.read.iter().map(|control| {
+                    let state = [
+                        control
+                            .value
+                            .as_ref()
+                            .map(|value| format!("value {value:?}")),
+                        control
+                            .selected
+                            .map(|selected| format!("selected {selected}")),
+                        Some(format!("{:?}", control.actions)),
+                    ];
+                    div()
+                        .font_family(theme.font_mono.clone())
+                        .text_style(TextStyle::Caption)
+                        .child(SharedString::from(format!(
+                            "{:?} {:?} {}",
+                            control.role,
+                            control.name.as_deref().unwrap_or_default(),
+                            state.into_iter().flatten().collect::<Vec<_>>().join(" "),
+                        )))
+                        .into_any_element()
+                });
+                section
+                    .child(hint(
+                        &theme,
+                        "What an agent or a test reads instead of a screenshot: each \
+                         control's role, name, state and actions, from the window's \
+                         accessibility tree. Read it, change the form, read it again.",
+                    ))
+                    .child(
+                        stack()
+                            .child(
+                                tabs::bar("automation-tabs")
+                                    .child(tab("General"))
+                                    .child(tab("Members")),
+                            )
+                            .child(demo.field.clone())
+                            .child(
+                                ui::stack::row().child(
+                                    ui::widgets::Button::new("automation-read", "Read the window")
+                                        .button_style(ui::widgets::ButtonStyle::Prominent)
+                                        .on_press(cx.listener(|gallery, _, window, cx| {
+                                            let snapshot = ui::automation::Snapshot::of(window);
+                                            gallery.foundations.automation.read = AUTOMATION_NAMES
+                                                .iter()
+                                                .filter_map(|name| {
+                                                    snapshot.named(name).ok().cloned()
+                                                })
+                                                .collect();
+                                            cx.notify();
+                                        })),
+                                ),
+                            ),
+                    )
+                    .child(stack().children(read))
+                    .into_any_element()
+            }
+
             _ => return None,
         })
     }
+}
+
+/// The automation page's form, and what the last read found.
+pub(crate) struct Automation {
+    field: Entity<TextField>,
+    tab: &'static str,
+    read: Vec<ui::automation::Control>,
 }
 
 /// What this group's demos hold between frames.
@@ -441,6 +524,7 @@ pub(crate) struct State {
     pub(crate) icons_cargo: markdown::Doc,
     /// The type-scale probe on the Typography page.
     pub(crate) type_probe: gpui::FocusHandle,
+    pub(crate) automation: Automation,
 }
 
 impl State {
@@ -451,6 +535,15 @@ impl State {
                 markdown::parse(&format!("```{tag}\n{code}\n```"))
             },
             type_probe: cx.focus_handle(),
+            automation: Automation {
+                field: cx.new(|cx| {
+                    TextField::new(cx)
+                        .with_label("Project name")
+                        .with_placeholder("Project name")
+                }),
+                tab: "General",
+                read: Vec::new(),
+            },
         }
     }
 }

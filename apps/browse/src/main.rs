@@ -20,11 +20,9 @@ fn main() {
     // TLS stack into the binary.
     gpui::Application::with_platform(gpui_platform::current_platform(false)).run(
         move |cx: &mut App| {
-            if let Err(err) = ui::register_fonts(cx) {
+            if let Err(err) = ui::init(appearance::AppearanceMode::System, cx) {
                 eprintln!("FONT REGISTRATION FAILED: {err:?}");
             }
-            appearance::init(appearance::AppearanceMode::System, cx);
-            ui::input::init(cx);
             shell::init(cx);
             cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
             cx.bind_keys([gpui::KeyBinding::new("secondary-q", Quit, None)]);
@@ -61,8 +59,7 @@ fn main() {
                             px(shell::TRAFFIC_LIGHT_Y),
                         )),
                     }),
-                    window_background: Theme::of(cx).window_background_appearance(),
-                    ..Default::default()
+                    ..Theme::of(cx).window_options()
                 },
                 |window, cx| {
                     appearance::observe_window(window, cx).detach();

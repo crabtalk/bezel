@@ -39,15 +39,19 @@ function split(raw) {
 /** Prose keyed by slug. The catalog says what exists; this says what is written. */
 export const prose = Object.fromEntries(
 	Object.entries(
-		import.meta.glob('/docs/*.md', { query: '?raw', import: 'default', eager: true })
-	).map(([path, raw]) => [path.slice('/docs/'.length, -'.md'.length), split(raw)])
+		import.meta.glob('../../../crates/bezel/docs/*.md', {
+			query: '?raw',
+			import: 'default',
+			eager: true
+		})
+	).map(([path, raw]) => [path.slice(path.lastIndexOf('/') + 1, -'.md'.length), split(raw)])
 );
 
 // The catalog is the source of truth, so prose with no section behind it is a
 // build error rather than an orphaned page nobody can reach.
 for (const slug of Object.keys(prose)) {
 	if (!bySlug.has(slug)) {
-		throw new Error(`www/docs/${slug}.md has no matching section in the gallery catalog`);
+		throw new Error(`crates/bezel/docs/${slug}.md has no matching section in the gallery catalog`);
 	}
 }
 

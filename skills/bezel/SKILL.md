@@ -9,20 +9,28 @@ A gpui component library, SwiftUI-lean. Style flows through the environment —
 components read `Theme::of(cx)` at paint time. There are no color, font or size
 parameters, and that is the thing to internalise before writing a call.
 
-## Fetch the page before writing the call
+## Read the page before writing the call
 
-Every doc page is served as markdown. A page gives the common call and the
-caveats a caller must uphold; it lists no signatures. Get those from the
-crate's docs.rs page, which every doc page links, or from the crate source.
-Signatures are wrong to guess.
+A page gives the common call and the caveats a caller must uphold; it lists no
+signatures. Get those from the crate source or its docs.rs page. Signatures are
+wrong to guess.
 
-| want | fetch |
-| --- | --- |
-| the index of every page | `https://bezel.gallery/llms.txt` |
-| one component | `https://bezel.gallery/docs/<slug>.md` |
-| all of it, one file | `https://bezel.gallery/llms-full.txt` |
+The pages ship inside the `bezel` crate, at the version the project builds
+against. Cargo finds them for a registry, git or path dependency alike:
 
-Slugs by group — fetch the one you need:
+```sh
+docs=$(cargo metadata --format-version 1 \
+  | jq -r '.packages[] | select(.name == "bezel") | .manifest_path' \
+  | xargs dirname)/docs
+grep -m1 '^description:' "$docs"/*.md   # the index, one line per page
+cat "$docs/<slug>.md"                     # one page
+```
+
+Outside a project, the same pages are at `https://bezel.gallery/docs/<slug>.md`,
+indexed by `https://bezel.gallery/llms.txt` and joined in
+`https://bezel.gallery/llms-full.txt`. Those follow the latest release.
+
+Slugs by group — read the one you need:
 
 - **Style** theme, color, typography, layout, material
 - **Motion** motion-curves, motion-catalog
@@ -36,6 +44,7 @@ Slugs by group — fetch the one you need:
 - **Status** progress, status-dot, alerts, step-row, loaders, stats
 - **Editor** editor, document, selectable-text, ribbon, markdown, syntax
 - **Diagrams** canvas, charts, mermaid, and a `mermaid-<type>` page per diagram type
+- **Automation** automation
 - **Agent** agent-activity, agent-tools, agent-composer, agent-transcript, agent-diff, agent-terminal, browser, agent-orbs, agent-avatar
 
 With the sources checked out, `crates/ui/src/` is the truth and
@@ -60,23 +69,53 @@ itself (`bezel-markdown`, …); the facade deliberately does not carry them.
 
 ## Bootstrap
 
-Four calls no snippet can skip, in this order:
+One call before the first window, and the window's options from the theme:
 
 ```rust
 gpui_platform::application().run(|cx: &mut App| {
-    ui::register_fonts(cx).ok();                  // bundled Geist into the text system
-    theme::appearance::init(AppearanceMode::System, cx);  // Theme::of(cx) panics without it
-    focus::init(cx);                              // tab order, enter/space activation
+    // cx.set_brand(..) goes here, before init.
+    ui::init(AppearanceMode::System, cx).ok();  // fonts, appearance, every component's keys
     cx.set_menus(vec![Menu::new("app").items([MenuItem::action("Quit", Quit)])]);
+    let bounds = Bounds::centered(None, size(px(520.0), px(360.0)), cx);
+    let opts = WindowOptions {
+        window_bounds: Some(WindowBounds::Windowed(bounds)),
+        ..Theme::of(cx).window_options()  // background and blur, from Brand::vibrancy
+    };
     cx.open_window(opts, |window, cx| {
-        theme::appearance::observe_window(window, cx).detach();  // repaint on light/dark flip
+        theme::appearance::observe_window(window, cx).detach();  // follows light/dark
         cx.new(Root::new)
     }).unwrap();
     cx.activate(true);
 });
 ```
 
-`apps/hello` in the repo is this and nothing else — the smallest correct consumer.
+The root view paints the window's background itself (`.bg(theme.bg)`, or
+`theme.window_bg()` on a translucent window). `apps/hello` in the repo is this
+and nothing else — the smallest correct consumer.
+
+## Pick your path
+
+1. **Compose shipped components** — a settings page, a form, a sidebar. Find
+   each piece in the index and read its page. Most work is this path.
+2. **Build a component bezel does not ship.** Build it from the same pieces
+   (`Theme` tokens, `ui::stack`, `focus::pressable`, `surface`) under the rules
+   below, and give every control an id, a role and a name so
+   [`ui::automation`](#check-a-running-window) can find it. If it is generic,
+   it belongs in bezel: say so (see the last section).
+
+Before writing any of these by hand, read the page for what bezel ships:
+
+| about to write | read |
+| --- | --- |
+| a clickable `div` styled as a button | `buttons` |
+| a row of tabs, or a segmented control | `tabs`, `toggle-group` |
+| a text input | `text-field`, `textarea` |
+| a dropdown, a picker | `select`, `combobox`, `date-picker` |
+| a right-click or overflow menu | `context-menu`, `menu` |
+| something over the window | `dialog`, `sheet`, `tooltip`, `hover-card` |
+| a long list, a table, a tree | `virtual-list`, `table`, `tree` |
+| resizable panes | `split`, `docking` |
+| a switch, a checkbox, a slider | `toggle`, `checkbox-radio`, `slider` |
 
 ## Write it the way the library is written
 
@@ -90,14 +129,15 @@ gpui_platform::application().run(|cx: &mut App| {
    and `Status`. Stateful things are entities you hold (`TextField`, `Table`,
    `Orb`, `Palette`).
 3. **Interaction is yours.** A widget returns a `gpui::Div`; you attach `.id()`
-   and `.on_click()`. bezel never owns your handlers.
+   and `.on_click()`, and `.role(..)` with `.aria_label(..)` so the control can
+   be found by name. bezel never owns your handlers.
 4. **Write no numbers.** `ui::stack::row()` already carries the system gap.
    `.gap(px(12.0))` is a deviation, and should read as one. Sizes come from
    `TextStyle` and `ControlSize`, not from `px`.
 5. **Motion is named.** Take a spec from the `motion` catalog; no inline
    durations or cubic-beziers.
 6. **Theme by `Brand`, not by token.** One hue for greys, one for accent, one
-   radius, set before `appearance::init`. Lightness is not a knob — that is what
+   radius, set before `ui::init`. Lightness is not a knob — that is what
    keeps a rebranded palette at the contrast ratios it was verified at.
 
 ## Traps
@@ -106,18 +146,46 @@ gpui_platform::application().run(|cx: &mut App| {
   second copy in the graph: two type universes, whose best failure is a trait
   bound error and whose worst is a window that paints shapes but no text. Go
   through the `package = "bezel-gpui"` rename above, or `bezel::gpui`.
-- **`Theme::of(cx)` before `appearance::init`** — the global is not there yet.
+- **`Theme::of(cx)` before `ui::init`** — the global is not there yet.
+- **A black window.** An opaque window (light mode, or `Vibrancy::Off`) shows
+  black wherever the root view paints no background.
 - **wasm.** `std::time::Instant` panics on `wasm32-unknown-unknown`; use
   `web-time`. Reach for `bezel-gpui-web` instead of `gpui_platform`, and turn
   bezel's `platform` feature off (it is off by default).
-- **No fonts registered** silently falls back to system faces; on Linux, missing
-  the `geist-weights` faces paints every weight at 400.
+- **Fonts.** `ui::init` registers the bundled faces the enabled `geist-*`
+  features carry; with none on, system faces paint. On Linux, missing the
+  `geist-weights` faces paints every weight at 400.
 - **No menu, no `cmd-q`.** A gpui app gets no menu bar for free.
 - **Icon color.** gpui reads an SVG's color off the element's own style and
   paints *nothing* when unset — set it on the glyph, not on the parent.
   `theme.icon(glyph::Search)` carries a tone and a ladder step already;
   `icons::icon(..)` is the bare builder and needs both.
 - **Fade keys must be unique.** Two elements sharing one trade hover animations.
+- **Native material ids must be unique in the window.** Two glass surfaces or
+  selected `surface::Control`s with one id drop the whole frame, reported only
+  to the `log`: install a logger, or the window is simply empty. A `Control`
+  without an id paints its fill, never glass.
+
+## Check a running window
+
+Read the window's controls instead of taking a screenshot (page
+`automation`):
+
+- `window.request_a11y_tree(true)` once, then after a frame
+  `ui::automation::Snapshot::of(window)` lists every control's role, name,
+  state and actions.
+- `ui::automation::act(window, cx, "Save", AccessibleAction::Click, None)`
+  acts on one by name.
+- `snapshot.problems()` lists the controls nothing can find by name. Assert it
+  is empty in each view's test.
+
+## When you are done
+
+1. `cargo clippy --all-targets -- -D warnings` on the crates you changed.
+2. Each view you built has a `VisualTestContext` test that opens it, acts on it
+   by name and asserts `Snapshot::problems()` is empty.
+3. Report each command you ran and its result, anything you could not check,
+   and anything a doc page got wrong or left out.
 
 ## When bezel is the thing that is wrong
 

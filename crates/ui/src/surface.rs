@@ -8,6 +8,69 @@ use gpui::{
 };
 use theme::{Appearance, SurfaceStyle, Theme};
 
+/// One backdrop a window's last frame painted: a native material, or the
+/// renderer's blur where the window has none. Boxes are in window pixels.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Backdrop {
+    pub kind: BackdropKind,
+    /// The material's element id. A renderer blur carries none.
+    pub id: Option<GlobalElementId>,
+    pub bounds: Bounds<Pixels>,
+    /// The content mask in force where it painted; a native material's
+    /// shadow is cut at its edge.
+    pub clip: Bounds<Pixels>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum BackdropKind {
+    Native(MaterialStyle),
+    /// `lens` is whether it refracts at the rim, as glass does, rather than
+    /// a flat frost.
+    Renderer {
+        lens: bool,
+    },
+}
+
+impl Backdrop {
+    /// Every backdrop in `window`'s last frame, cached views' replayed paint
+    /// included, in paint order.
+    pub fn painted(window: &Window) -> Vec<Self> {
+        let scale = window.scale_factor();
+        let unscaled =
+            |bounds: Bounds<gpui::ScaledPixels>| bounds.map(|value| gpui::px(value.0 / scale));
+        let mut painted: Vec<_> = window
+            .native_materials()
+            .iter()
+            .map(|material| {
+                (
+                    material.order,
+                    Self {
+                        kind: BackdropKind::Native(material.style),
+                        id: Some(material.id.clone()),
+                        bounds: unscaled(material.bounds),
+                        clip: unscaled(material.content_mask.bounds),
+                    },
+                )
+            })
+            .chain(window.backdrop_blurs().iter().map(|blur| {
+                (
+                    blur.order,
+                    Self {
+                        kind: BackdropKind::Renderer {
+                            lens: blur.lens.0 > 0.,
+                        },
+                        id: None,
+                        bounds: unscaled(blur.bounds),
+                        clip: unscaled(blur.content_mask.bounds),
+                    },
+                )
+            }))
+            .collect();
+        painted.sort_by_key(|(order, _)| *order);
+        painted.into_iter().map(|(_, backdrop)| backdrop).collect()
+    }
+}
+
 /// Build a styled card inside its material's content appearance.
 pub fn of<E: Styled + IntoElement>(
     id: impl Into<ElementId>,
@@ -69,7 +132,12 @@ pub fn native_selection_on_chrome(theme: &Theme) -> bool {
     theme.glass && theme.selection_material == theme::SelectionMaterial::Glass
 }
 
-/// A control whose selected background uses the platform material.
+/// A control whose selected background uses the platform material, or the
+/// renderer's glass where the window has no native materials.
+///
+/// The material is keyed by the control's element id, which must be unique in
+/// the window: two materials with one id drop the whole frame. A control with
+/// no id paints its own background instead.
 #[derive(gpui::IntoElement)]
 pub struct Control {
     inner: Div,
@@ -120,10 +188,16 @@ impl StatefulInteractiveElement for Control {}
 
 impl RenderOnce for Control {
     fn render(mut self, window: &mut Window, cx: &mut App) -> impl IntoElement {
-        if !self.selected || !window.native_surfaces.materials || !Theme::of(cx).glass {
-            return self.inner.into_any_element();
-        }
-        let id = Element::id(&self.inner).unwrap_or_else(|| "selection-material".into());
+        let id = match Element::id(&self.inner) {
+            Some(id)
+                if self.selected
+                    && (window.native_surfaces.materials && Theme::of(cx).glass
+                        || lensed(Theme::of(cx))) =>
+            {
+                id
+            }
+            _ => return self.inner.into_any_element(),
+        };
         let corners = corners_of(&mut self.inner);
         self.inner.style().background = None;
         self.inner.style().box_shadow = Some(Vec::new());
@@ -180,7 +254,6 @@ type Selection =
 
 type Content = dyn FnOnce(&Theme, &mut Window, &mut App) -> (Corners<AbsoluteLength>, AnyElement);
 
-#[cfg(not(target_os = "macos"))]
 struct Optics {
     spec: theme::SurfaceSpec,
     magnify: f32,
@@ -197,7 +270,6 @@ pub struct Surface {
     child: Option<AnyElement>,
     material: MaterialState,
     selection: Option<Box<Selection>>,
-    #[cfg(not(target_os = "macos"))]
     optics: Option<Optics>,
 }
 
@@ -235,13 +307,11 @@ impl Surface {
             child: None,
             material: MaterialState::default(),
             selection: None,
-            #[cfg(not(target_os = "macos"))]
             optics: None,
         }
     }
 
-    /// Override optical parameters on renderer-backed platforms.
-    #[cfg(not(target_os = "macos"))]
+    /// Override the optical parameters of the renderer's glass.
     pub fn optics(mut self, theme: &Theme, style: SurfaceStyle) -> Self {
         self.optics = Some(Optics {
             spec: style.spec(theme),
@@ -275,6 +345,37 @@ impl Surface {
             bottom_left: self.corners.bottom_left.to_pixels(rem),
         }
         .clamp_radii_for_quad_size(bounds.size)
+    }
+
+    /// The renderer's glass over `bounds`, and its shadow where `spec` casts
+    /// one: what a surface paints where the window has no native materials.
+    fn paint_lens(
+        &self,
+        bounds: Bounds<Pixels>,
+        corners: Corners<Pixels>,
+        spec: theme::SurfaceSpec,
+        theme: &Theme,
+        window: &mut Window,
+    ) {
+        let extent = f32::from(bounds.size.width.min(bounds.size.height));
+        let optics = self.optics.as_ref();
+        let effect = gpui::GlassEffect {
+            blur_radius: gpui::px(spec.blur),
+            lens: gpui::px(spec.rim.min(extent / 2.)),
+            reach: gpui::px(spec.reach.min(extent / 2.)),
+            gain: spec.gain,
+            saturation: spec.saturation,
+            magnify: optics.map_or(theme.glass_magnify, |optics| optics.magnify),
+            dispersion: optics.map_or(theme.glass_dispersion, |optics| optics.dispersion),
+            tint: self.tint.unwrap_or(spec.tint),
+            edge: spec.edge,
+            edge_width: gpui::px(spec.edge_width),
+            edge_aa: gpui::px(spec.edge_aa),
+        };
+        window.paint_backdrop_blur(bounds, corners, effect);
+        if spec.shadow {
+            window.paint_drop_shadows_outside(bounds, corners, &theme::surface_shadows());
+        }
     }
 }
 
@@ -373,6 +474,18 @@ impl Element for Surface {
                     });
                     return;
                 }
+                if lensed(&theme)
+                    && let Some((placed, radius)) = placed
+                {
+                    let spec = SurfaceStyle::Glass(theme::Glass::Regular).spec(&theme);
+                    window.paint_layer(|window| {
+                        self.paint_lens(placed, Corners::all(radius), spec, &theme, window);
+                        window.with_content_mask(Some(gpui::ContentMask::new(bounds)), |window| {
+                            self.child.as_mut().unwrap().paint(window, cx);
+                        });
+                    });
+                    return;
+                }
                 self.child.as_mut().unwrap().paint(window, cx);
                 return;
             }
@@ -412,40 +525,11 @@ impl Element for Surface {
                 return;
             };
             let spec = style.spec(&theme);
-            #[cfg(not(target_os = "macos"))]
             let spec = self.optics.as_ref().map_or(spec, |optics| optics.spec);
             let tint = self.tint.unwrap_or(spec.tint);
-            #[cfg(not(target_os = "macos"))]
             if lensed(&theme) {
-                let extent = f32::from(bounds.size.width.min(bounds.size.height));
-                let effect = gpui::GlassEffect {
-                    blur_radius: gpui::px(spec.blur),
-                    lens: gpui::px(spec.rim.min(extent / 2.)),
-                    reach: gpui::px(spec.reach.min(extent / 2.)),
-                    gain: spec.gain,
-                    saturation: spec.saturation,
-                    magnify: self
-                        .optics
-                        .as_ref()
-                        .map_or(theme.glass_magnify, |optics| optics.magnify),
-                    dispersion: self
-                        .optics
-                        .as_ref()
-                        .map_or(theme.glass_dispersion, |optics| optics.dispersion),
-                    tint,
-                    edge: spec.edge,
-                    edge_width: gpui::px(spec.edge_width),
-                    edge_aa: gpui::px(spec.edge_aa),
-                };
                 window.paint_layer(|window| {
-                    window.paint_backdrop_blur(bounds, corners, effect);
-                    if spec.shadow {
-                        window.paint_drop_shadows_outside(
-                            bounds,
-                            corners,
-                            &theme::surface_shadows(),
-                        );
-                    }
+                    self.paint_lens(bounds, corners, spec, &theme, window);
                     self.child.as_mut().unwrap().paint(window, cx);
                 });
                 return;

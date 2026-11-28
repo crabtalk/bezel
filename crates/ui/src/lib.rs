@@ -18,6 +18,7 @@ use gpui::App;
 /// painting gpui, component library or not.
 pub use icons;
 
+pub mod automation;
 pub mod color;
 pub mod combobox;
 pub mod context_menu;
@@ -79,6 +80,34 @@ static FONT_GEIST_MEDIUM: &[u8] = include_bytes!("../assets/fonts/Geist-Medium.t
 static FONT_GEIST_SEMIBOLD: &[u8] = include_bytes!("../assets/fonts/Geist-SemiBold.ttf");
 #[cfg(feature = "geist-weights")]
 static FONT_GEIST_BOLD: &[u8] = include_bytes!("../assets/fonts/Geist-Bold.ttf");
+
+/// Everything an app does once before its first window: registers the bundled
+/// fonts, sets the appearance (`theme::appearance::init`, after any `Brand` or
+/// palette the app sets), and [`init_components`]. A font that fails to
+/// register is returned after the rest is done; the theme's system fallbacks
+/// paint in its place.
+pub fn init(mode: theme::appearance::AppearanceMode, cx: &mut App) -> gpui::Result<()> {
+    let fonts = register_fonts(cx);
+    theme::appearance::init(mode, cx);
+    init_components(cx);
+    fonts
+}
+
+/// The key bindings and globals of the components that have them: focus
+/// traversal and activation, text fields, menus, the palette, comboboxes,
+/// multi-selects, the date picker, the menubar and trees. Without them a
+/// focused component ignores its keys.
+pub fn init_components(cx: &mut App) {
+    focus::init(cx);
+    input::init(cx);
+    menu::init(cx);
+    palette::init(cx);
+    combobox::init(cx);
+    multi_select::init(cx);
+    date::init(cx);
+    menubar::init(cx);
+    tree::init(cx);
+}
 
 /// Register the bundled fonts through [`fonts::add`]. Failure is non-fatal:
 /// the theme's system fallbacks take over (same families the CSS stack names).

@@ -89,25 +89,21 @@ fn main() {
     let (clear, light, opaque, coded) = (arg("clear"), arg("light"), arg("opaque"), arg("coded"));
 
     gpui_platform::application().run(move |cx: &mut App| {
-        if let Err(err) = ui::register_fonts(cx) {
-            eprintln!("FONT REGISTRATION FAILED: {err:?}");
-        }
         // Pinned, as the reference pins it: `System` would resolve off whatever
         // the OS is set to and the two windows could disagree.
-        appearance::init(
-            if light {
-                AppearanceMode::Light
-            } else {
-                AppearanceMode::Dark
-            },
-            cx,
-        );
+        let mode = if light {
+            AppearanceMode::Light
+        } else {
+            AppearanceMode::Dark
+        };
+        if let Err(err) = ui::init(mode, cx) {
+            eprintln!("FONT REGISTRATION FAILED: {err:?}");
+        }
         if opaque {
             let mut brand = cx.brand();
             brand.vibrancy = Vibrancy::Off;
             cx.set_brand(brand);
         }
-        focus::init(cx);
         cx.on_action(|_: &Quit, cx: &mut App| cx.quit());
         cx.set_menus(vec![
             Menu::new("parity").items([MenuItem::action("Quit", Quit)]),
@@ -125,8 +121,7 @@ fn main() {
                     ..Default::default()
                 }),
                 // Glass needs a blurred window background to blur INTO.
-                window_background: Theme::of(cx).window_background_appearance(),
-                ..Default::default()
+                ..Theme::of(cx).window_options()
             },
             |window, cx| {
                 appearance::observe_window(window, cx).detach();

@@ -380,6 +380,8 @@ pub struct TextField {
     focus_handle: FocusHandle,
     content: SharedString,
     placeholder: SharedString,
+    /// What assistive technology and [`crate::automation`] call the field.
+    label: Option<SharedString>,
     shape: Shape,
     /// The case every edit is put through — see [`Case`].
     case: Case,
@@ -461,6 +463,7 @@ impl TextField {
             frame: true,
             content: "".into(),
             placeholder: "".into(),
+            label: None,
             shape: Shape::Line,
             case: Case::default(),
             selected_range: 0..0,
@@ -505,6 +508,13 @@ impl TextField {
 
     pub fn with_placeholder(mut self, placeholder: impl Into<SharedString>) -> Self {
         self.placeholder = placeholder.into();
+        self
+    }
+
+    /// The field's accessible name, for a field whose visible label is beside
+    /// it rather than inside it. It paints nothing.
+    pub fn with_label(mut self, label: impl Into<SharedString>) -> Self {
+        self.label = Some(label.into());
         self
     }
 

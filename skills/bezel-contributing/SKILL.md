@@ -55,8 +55,8 @@ is no consumer, it does not land.
 - **A gallery row.** `apps/gallery/src/lib.rs` `TABS` — key, title, and the source
   path it prints as documentation. `apps/gallery/tests/rail.rs` asserts keys are
   unique and every path exists.
-- **A docs page.** `www/docs/<key>.md`, frontmatter `title` + a one-line unique
-  `description`. The site indexes prose by rail key, so a row without a page is a
+- **A docs page.** `crates/bezel/docs/<key>.md`, frontmatter `title` + a
+  one-line unique `description`. The site indexes prose by rail key, so a row without a page is a
   broken build, and the page is what `llms.txt` and `llms-full.txt` serve to agents.
 - **Tests.** Pure logic gets unit tests (`motion::phase`, `markdown` round-trips
   to a fixed point). Prefer a test that proves the artifact works over one that

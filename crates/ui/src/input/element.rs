@@ -249,7 +249,25 @@ impl Render for TextField {
         if let Some(extra) = self.key_context.clone() {
             key_context.add(extra);
         }
+        let field = cx.entity().downgrade();
         div()
+            .id(&self.focus_handle)
+            .role(if self.shape.is_multiline() {
+                gpui::Role::MultilineTextInput
+            } else {
+                gpui::Role::TextInput
+            })
+            .when_some(self.label.clone(), |el, label| el.aria_label(label))
+            .aria_value(self.content.clone())
+            .aria_placeholder(self.placeholder.clone())
+            .on_a11y_action(gpui::AccessibleAction::SetValue, move |data, _, cx| {
+                if let Some(gpui::accesskit::ActionData::Value(value)) = data {
+                    let value = SharedString::from(value.to_string());
+                    field
+                        .update(cx, |field, cx| field.set_content(value, cx))
+                        .ok();
+                }
+            })
             .key_context(key_context)
             .track_focus(&self.focus_handle(cx))
             .cursor(CursorStyle::IBeam)

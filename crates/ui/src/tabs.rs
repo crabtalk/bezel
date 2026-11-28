@@ -417,6 +417,9 @@ pub fn tab(theme: &Theme, key: impl Into<SharedString>, label: Label, state: Sta
     let wash = theme.element_hover;
     chip(theme, state)
         .id(ElementId::from(SharedString::from(format!("tab-{key}"))))
+        .role(gpui::Role::Tab)
+        .aria_label(label.text.clone())
+        .aria_selected(state != State::Resting)
         .group(group)
         // Sized to its label, not to the bar: a tab stretched across the strip
         // reads as a field rather than a label.

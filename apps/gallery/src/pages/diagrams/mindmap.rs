@@ -569,6 +569,7 @@ mod tests {
         cx.update(|cx| {
             ui::register_fonts(cx).ok();
             theme::Theme::install(theme::Appearance::Dark, cx);
+            ui::init_components(cx);
             crate::init(cx);
         });
         let window = cx.add_window(|_, cx| Gallery::showing("canvas", cx));

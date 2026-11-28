@@ -52,6 +52,7 @@ fn declared_examples_are_the_ones_painted(cx: &mut TestAppContext) {
         // behind the latter wants a real NSAppearance, which a headless test
         // has no window server to hand it.
         theme::Theme::install(theme::Appearance::Dark, cx);
+        ui::init_components(cx);
         gallery::init(cx);
     });
     let window = cx.add_window(|_, cx| Gallery::new(cx));
