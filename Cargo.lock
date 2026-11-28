@@ -605,9 +605,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "54721dc101314295eb238a475df6e4ca2b4465981cb853c1b90236a4211e8814"
+checksum = "2a870aa1092d4aca69c5f12834f650cc784856ea16ef39d31ef25529246e2475"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -679,9 +679,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-apple"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7fc8e0e1920c97a1382cf980b18430f74eef8b356607e1c73b2744288c600e95"
+checksum = "94154ad974bf23736517529fdf480d956c9ad1a8b99e376254a4f52bd639c199"
 dependencies = [
  "anyhow",
  "async-task",
@@ -719,9 +719,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-ios"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80081168b56db8a8a5fb16604c5b1ed440086da813d52b0b60517c417246d617"
+checksum = "4e5525c5eb4547cfaa4e6e86cdb43573bce3aef008ced884007ed1574cbcfd86"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -741,9 +741,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-linux"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b65012d6449c88e80366569d8eee034de2ba7d7fb6aea9aefdeb067f89c3d8cd"
+checksum = "e418f7cbb1aa8ba8bca96e8eba61d12cef8395a929ac827dad1cfaa519ada800"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -769,9 +769,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-macos"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56fe7bf1ca35922640785d3d3aa4ae486840c6e5a57a90a8271e4bc9bfaea9ef"
+checksum = "cdea3e4b2e4bcfc24cb8193f841909a71a11c47318b67254949bdbb67c88b812"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -812,9 +812,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-macros"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "62ca02bf712bf85b6bb2ee17298f2296e87d53c6b09a64e45458ea6d3e22f502"
+checksum = "506b15c58907e6a81e810f971ac399679fd584c3ded6a811fbb3991d03963895"
 dependencies = [
  "heck 0.5.0",
  "proc-macro2",
@@ -824,9 +824,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "160a4d923a30f476f43dac01b276eabcfe403398fdd4291cf8d951f31abc8319"
+checksum = "7ea9e6168bea58c47c8e8f4ac48694b595b7ba1aca76606bb905752e0517ea8a"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -841,9 +841,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-shared-string"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2673aff730eed63135d2004cf09b79d60876b323741e020c93c52664d82138fc"
+checksum = "d603a567e669cc884acde0fd3d66d64c6460026012d6639c89bc3544163e086f"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -852,9 +852,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-util"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e6f6b92a39feb9dd209c52b168e17202dba86862675f8bf3bdd5557629e6c944"
+checksum = "38c2199c4c4f4b3eab5b54fe3a43946bacb808158e43545ac8471c342d1640d5"
 dependencies = [
  "anyhow",
  "log",
@@ -863,9 +863,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-web"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4e49bad7f4bffd7fc96b140e9dde882118b61955c137fb38621fcf101353069"
+checksum = "432805a6d5ff9ff3459e4c82d4433f14e86f4e1d303be6421762dae1e12d643f"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -892,9 +892,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-wgpu"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29454ae4cda6c6c814db6978e03f56135b186fe8f483a32e4e50f3d28e44ee90"
+checksum = "d056833405ac3ff63c81398eddcc1a30e4d6fd480cbddc0d5370a05e29b7289a"
 dependencies = [
  "anyhow",
  "ash",
@@ -921,9 +921,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-windows"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7d743ca945d2c1cea7bffe2be29797bbb84e9e0f2e6ac3d56dcd2167da5d8339"
+checksum = "f7fa92d8b10cf0008f6e163414ee79df51bce596db69e0cd251e20f2eb16d2d2"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -999,9 +999,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-naga"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "14cfe46535f38d60373719a95ad24f89b10eca54ca73aea31c5177b296be9c12"
+checksum = "74953d9f91b79b581091a2c8060d4c3904d295cdf4f81bd21597ca63a4cc023f"
 dependencies = [
  "arrayvec",
  "bezel-naga-types",
@@ -1025,9 +1025,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-naga-types"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "53e8f37d3e61293caa1e54d50022e67337bd63441c0745f17e34d9a96058344a"
+checksum = "91f4572f88d1a40b48a2f9b7d1a22dd6c5baa2436a4fb9ff4f4cf0dd2ad6e33f"
 dependencies = [
  "hashbrown 0.17.2",
  "indexmap 2.14.2",
@@ -1097,9 +1097,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-wgpu"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "34327d6e5c715c9ce2e8fcffa4b17059d7ffb29b0206613eac8291a09f194a36"
+checksum = "a2ea4ebe039043536de039c099eed310467de538696581b9bd8f112972b98aca"
 dependencies = [
  "arrayvec",
  "bezel-naga",
@@ -1126,9 +1126,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-wgpu-core"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3df6b70a0dc017fcafe7e44c3103f0ed45a310ea6bd0ac8781ae7d5021b8c4b6"
+checksum = "2f4ca926e3e596c1ea43986f4ae9bf4320b515a0295cdd89c27dc2355c40e6fb"
 dependencies = [
  "arrayvec",
  "bezel-naga",
@@ -1162,54 +1162,54 @@ dependencies = [
 
 [[package]]
 name = "bezel-wgpu-core-deps-apple"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ded9627e9d88d11c0ca89a2b44a80e18db3beb584de7d8ac056bc9833261c05a"
+checksum = "270991a80ee33c189ae1fe01bc704b562ad103b8c428534c25f8f58eacc1fba4"
 dependencies = [
  "bezel-wgpu-hal",
 ]
 
 [[package]]
 name = "bezel-wgpu-core-deps-emscripten"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6ebc8f82d98dbf3c9bef93e6895119470e61ae45bca857b5096f84f6a7748339"
+checksum = "37c474782fe3bb95ad14e1d48cd51e819523c8629236ebb0ce7b1ece6d9bbbb5"
 dependencies = [
  "bezel-wgpu-hal",
 ]
 
 [[package]]
 name = "bezel-wgpu-core-deps-linux-android-bsd"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b3beadae7d288935d51e4c0b047be87eb76d0c24acea33ad4ca94f0a483b1d33"
+checksum = "a7942e021b1d0f89cd9d04b7764887ff4526062c786c911653c8d51a8dfe6fd9"
 dependencies = [
  "bezel-wgpu-hal",
 ]
 
 [[package]]
 name = "bezel-wgpu-core-deps-wasm"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "01597594ff5c40ca5f5697767b8691f9558bac21191eae08d66aaa68ef692e12"
+checksum = "e77415b91525e959414f5ee5b5ad493636cc474e62eb17637974bb6998076cd9"
 dependencies = [
  "bezel-wgpu-hal",
 ]
 
 [[package]]
 name = "bezel-wgpu-core-deps-windows"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5db91aa8ac2f73fa09e7ccbb4c95abe09ed3bf99e5a3fc43e6337ab66c406944"
+checksum = "5193b6df1cc5c1df8c21309f7a381fd164a1548db6ab2b420ce1f4f2a416c6fb"
 dependencies = [
  "bezel-wgpu-hal",
 ]
 
 [[package]]
 name = "bezel-wgpu-hal"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e602d6cf0e33022c82d1a6e14c50dc776b2ecf9fba56c1535df865ca93ca13d8"
+checksum = "5b5ff67b2bfd82aa7d1dce68018455c16a995e449cfa7846e2b043671a0a4919"
 dependencies = [
  "android_system_properties",
  "arrayvec",
@@ -1260,9 +1260,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-wgpu-naga-bridge"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c8e12936fd40d274581f0ae92f277731ac01b271aeaed48ea417ea01696b8b7"
+checksum = "ab7d40bf5d9503004d58de5327b7e487a91b3a056529988b81460327b827a21d"
 dependencies = [
  "bezel-naga",
  "bezel-wgpu-types",
@@ -1270,9 +1270,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-wgpu-sync"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "85b2a058bd406b022574748a84bdde0d0cb674ef55f143f76d21a7c47662b4fa"
+checksum = "796f7fc3a0d5faf35cab75576e2330cc9223aff40351eb06db19d218dfd574c0"
 dependencies = [
  "cfg-if",
  "lock_api",
@@ -1284,9 +1284,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-wgpu-types"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a4c0d516a4aeb90e2d9b1958b5e185212d04ba44d117d398212e64658e638f09"
+checksum = "c554125013cd495b982c9239d354a026d14ccfb981f97b175842f7161a29d421"
 dependencies = [
  "bezel-naga-types",
  "bitflags 2.13.2",
@@ -1301,9 +1301,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-bench-metrics"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "28babdfcbcc2b19f57e283845d4d6a820ba1260046d23e58dfbdf7143e16c57c"
+checksum = "e42e3684db6f2181d27371764234874b196715cff76b4b0c98b046ee92a72172"
 dependencies = [
  "anyhow",
  "criterion",
@@ -1313,9 +1313,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-collections"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "626606f2899783cf3eb26e9659106edbe9c571c10d243fe314534f71b6dc8128"
+checksum = "d09c7a5c56567467d3597eb8aac629edd99580c405ca7e24e68170c4bde561ec"
 dependencies = [
  "bezel-gpui-util",
  "indexmap 2.14.2",
@@ -1324,9 +1324,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-derive-refineable"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "d83176b16644de18ba4962e7f044b4eb51c3bc366c163fa51816b50cd64344e2"
+checksum = "223c217b88d1239d6869c637cc88a0f8aae7ab5ec52d7977027e97e72306641c"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -1335,9 +1335,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-http-client"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f1bd65d04685ec7e44854086751a2a5ea1af77240616d744ce88a681034cc74f"
+checksum = "7fe2653bd540aaa9fc178afb534276b81e506ecaecd836639c0d7ec2cfd29f1a"
 dependencies = [
  "anyhow",
  "bytes",
@@ -1354,9 +1354,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-http-client-tls"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1a50565f16eb4e58606179c615628e1539b8ec1c8f70f1b93eecad337955c1a5"
+checksum = "0c88bf4bb3f2cfae361af6b86e5d52db381da310a69f43000f6853c3505074e6"
 dependencies = [
  "log",
  "rustls",
@@ -1366,18 +1366,18 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-refineable"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3f1af499ac80e79a235b3c92b1190c7a1109a6460b43e3ff57d9d2fe58bf4819"
+checksum = "0367f4b098beab25c78e9e98e27f8a3725e4285c69fb1a117cd54a6bbf248e31"
 dependencies = [
  "bezel-zed-derive-refineable",
 ]
 
 [[package]]
 name = "bezel-zed-reqwest-client"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0d5455040f1893b2e5f706c11caa7afd7faeed3f909087c545b2b9aa0f146260"
+checksum = "b4cd054d698876b985130431543edfbea4215b468d5355c9659e6ae487a1603b"
 dependencies = [
  "anyhow",
  "bezel-gpui-util",
@@ -1393,9 +1393,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-scheduler"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7f2d25aed317f733c3d5c10c2da2b46aba8aff03bbb7eaea9c270080f2e9a2fd"
+checksum = "e97f61ed5d620b39dd3bd75e5215c17cf573800551ae76df4b68df9f9cea9613"
 dependencies = [
  "async-task",
  "backtrace",
@@ -1409,9 +1409,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-sum-tree"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c0ea6d2fe22f6c7afbef5d6547ca2d0fa6e3ac5db6293f1b3bdc20993a8a16f1"
+checksum = "42adb1de5905198178e3ba97949f902657ac46877b0050d90debc71884ed7ce5"
 dependencies = [
  "bezel-zed-ztracing",
  "heapless",
@@ -1421,9 +1421,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-ztracing"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dc2a6d132052baa18baf693f63e7c8f92200910adff7fb82f7caaad10b440fe6"
+checksum = "da679680a64a3c85103c053ef6910b666940ee3f9ef745a11d5c395fb6da9520"
 dependencies = [
  "bezel-zed-ztracing-macro",
  "tracing",
@@ -1431,9 +1431,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-zed-ztracing-macro"
-version = "0.3.32+zed.e4a373"
+version = "0.3.33+zed.e4a373"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "637b2980ef44fe1353e9c65e13d6f2b62423a551d52d775434bf9f48d124483f"
+checksum = "008723401767c5874fb299487bc16c7f7edc76aa87b4a9c0f631ff9ad4c5153d"
 
 [[package]]
 name = "bit-set"
