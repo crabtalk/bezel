@@ -36,6 +36,13 @@ automation::act(
 - `act` finds a control by its exact name. A name no control has, a name more
   than one has, and an action the control does not take are errors that act on
   nothing.
+- `snapshot.problems()` lists the controls a test or an agent cannot rely on: one
+  that takes an action and has no name, a tab list with no tab or not exactly
+  one selected, a tab outside a tab list, a switch or checkbox with no toggled
+  state. `assert_eq!(snapshot.problems(), Vec::new())` in a view's test keeps
+  it findable.
+- An element without a role is not in the tree, and no check sees it: a
+  clickable `div` with no role is invisible to `act` and to `problems`.
 - A click lands at the control's center, as a pointer's would, so a control
   under another one is not clicked. `SetValue` replaces a field's content
   through `TextField::set_content`, which emits `FieldEvent::Changed`.

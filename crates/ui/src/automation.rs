@@ -26,10 +26,12 @@ pub struct Control {
     pub toggled: Option<Toggled>,
     pub selected: Option<bool>,
     pub actions: Vec<Action>,
+    /// The nearest control it sits inside.
+    pub within: Option<NodeId>,
 }
 
 impl Control {
-    fn read(id: NodeId, node: &Node) -> Self {
+    fn read(id: NodeId, node: &Node, within: Option<NodeId>) -> Self {
         Self {
             id,
             role: node.role(),
@@ -42,7 +44,14 @@ impl Control {
                 .map_while(Action::n)
                 .filter(|action| node.supports_action(*action))
                 .collect(),
+            within,
         }
+    }
+
+    /// Whether it does something a person or an agent asks for, which is what
+    /// needs a name to be asked by.
+    fn acts(&self) -> bool {
+        self.actions.iter().any(|action| *action != Action::Focus)
     }
 }
 
@@ -64,15 +73,67 @@ impl Snapshot {
             return Self::default();
         };
         let mut controls = Vec::new();
-        let mut stack = vec![root];
-        while let Some(id) = stack.pop() {
+        let mut stack = vec![(root, None)];
+        while let Some((id, within)) = stack.pop() {
             let Some(node) = nodes.get(&id) else { continue };
-            if id != root && node.role() != Role::Label {
-                controls.push(Control::read(id, node));
+            let listed = id != root && node.role() != Role::Label;
+            if listed {
+                controls.push(Control::read(id, node, within));
             }
-            stack.extend(node.children().iter().rev());
+            let within = if listed { Some(id) } else { within };
+            stack.extend(node.children().iter().rev().map(|child| (*child, within)));
         }
         Self { controls }
+    }
+
+    /// Where the controls break a rule a test or an agent relies on, in tree
+    /// order. Empty for a window every control of which can be found and read.
+    pub fn problems(&self) -> Vec<Problem> {
+        let mut problems = Vec::new();
+        for control in &self.controls {
+            let kind = match control.role {
+                _ if control.acts() && control.name.is_none() => Some(ProblemKind::Unnamed),
+                Role::TabList => {
+                    let tabs = self.inside(control.id).filter(|tab| tab.role == Role::Tab);
+                    let (count, selected) = tabs.fold((0, 0), |(count, selected), tab| {
+                        (
+                            count + 1,
+                            selected + usize::from(tab.selected == Some(true)),
+                        )
+                    });
+                    match (count, selected) {
+                        (0, _) => Some(ProblemKind::EmptyTabList),
+                        (_, 1) => None,
+                        (_, selected) => Some(ProblemKind::SelectedTabs(selected)),
+                    }
+                }
+                Role::Tab => {
+                    let list = control.within.and_then(|id| self.by_id(id));
+                    (list.map(|list| list.role) != Some(Role::TabList))
+                        .then_some(ProblemKind::TabOutsideList)
+                }
+                Role::Switch | Role::CheckBox => {
+                    control.toggled.is_none().then_some(ProblemKind::Untoggled)
+                }
+                _ => None,
+            };
+            problems.extend(kind.map(|kind| Problem {
+                control: control.clone(),
+                kind,
+            }));
+        }
+        problems
+    }
+
+    fn by_id(&self, id: NodeId) -> Option<&Control> {
+        self.controls.iter().find(|control| control.id == id)
+    }
+
+    /// The controls whose nearest enclosing control is `id`.
+    fn inside(&self, id: NodeId) -> impl Iterator<Item = &Control> {
+        self.controls
+            .iter()
+            .filter(move |control| control.within == Some(id))
     }
 
     /// The one control called `name`.
@@ -96,6 +157,27 @@ impl Snapshot {
     }
 }
 
+/// A control that breaks a rule, from [`Snapshot::problems`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct Problem {
+    pub control: Control,
+    pub kind: ProblemKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ProblemKind {
+    /// It takes an action and has no name to be asked for it by.
+    Unnamed,
+    /// A tab list holds no tab.
+    EmptyTabList,
+    /// A tab list has this many tabs selected, not one.
+    SelectedTabs(usize),
+    /// A tab sits directly inside something other than a tab list.
+    TabOutsideList,
+    /// A switch or a checkbox says neither on nor off.
+    Untoggled,
+}
+
 /// Why [`act`] did nothing.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Error {
@@ -104,7 +186,10 @@ pub enum Error {
     /// More than one does.
     Ambiguous { name: String, matches: Vec<Control> },
     /// The control does not take the action.
-    Unsupported { control: Control, action: Action },
+    Unsupported {
+        control: Box<Control>,
+        action: Action,
+    },
 }
 
 impl fmt::Display for Error {
@@ -141,7 +226,10 @@ pub fn act(
 ) -> Result<(), Error> {
     let control = Snapshot::of(window).named(name)?.clone();
     if !control.actions.contains(&action) {
-        return Err(Error::Unsupported { control, action });
+        return Err(Error::Unsupported {
+            control: Box::new(control),
+            action,
+        });
     }
     window.perform_a11y_action(
         ActionRequest {

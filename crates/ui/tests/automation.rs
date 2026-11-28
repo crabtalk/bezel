@@ -2,16 +2,16 @@
 //! tree.
 
 use gpui::{
-    AccessibleAction, Context, Entity, FocusHandle, Render, Role, TestAppContext,
+    AccessibleAction, Context, Entity, FocusHandle, Render, Role, TestAppContext, Toggled,
     VisualTestContext, Window, accesskit::ActionData, div, prelude::*, px, size,
 };
 use theme::{Appearance, Theme};
 use ui::{
-    automation::{self, Error, Snapshot},
+    automation::{self, Error, ProblemKind, Snapshot},
     focus,
     input::{self, TextField},
     tabs,
-    widgets::Button,
+    widgets::{Button, Controls as _},
 };
 
 struct Page {
@@ -59,18 +59,61 @@ impl Render for Page {
     }
 }
 
+/// Every rule `Snapshot::problems` checks, broken once, beside a switch row
+/// built the way the docs ask.
+struct Broken;
+
+impl Render for Broken {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let front =
+            |key: &'static str| tabs::tab(theme, key, tabs::Label::new(key), tabs::State::Front);
+        div()
+            .child(
+                tabs::bar("two-in-front")
+                    .child(front("A"))
+                    .child(front("B")),
+            )
+            .child(tabs::bar("empty"))
+            .child(front("Loose"))
+            .child(
+                div()
+                    .id("unnamed")
+                    .role(Role::Button)
+                    .on_click(|_, _, _| {}),
+            )
+            .child(div().id("untoggled").role(Role::Switch).aria_label("Wi-Fi"))
+            .child(
+                div()
+                    .id("toggled")
+                    .role(Role::Switch)
+                    .aria_label("Bluetooth")
+                    .aria_toggled(Toggled::True)
+                    .on_click(|_, _, _| {})
+                    .child(theme.toggle(true)),
+            )
+    }
+}
+
 fn open(cx: &mut TestAppContext) -> (Entity<Page>, VisualTestContext) {
+    show(cx, |cx| Page {
+        root: cx.focus_handle(),
+        field: cx.new(|cx| TextField::new(cx).with_label("Project name")),
+        saves: 0,
+        tab: "General",
+    })
+}
+
+fn show<V: Render>(
+    cx: &mut TestAppContext,
+    view: impl FnOnce(&mut Context<V>) -> V,
+) -> (Entity<V>, VisualTestContext) {
     cx.update(|cx| {
         Theme::install(Appearance::Dark, cx);
         focus::init(cx);
         input::init(cx);
     });
-    let window = cx.add_window(|_, cx| Page {
-        root: cx.focus_handle(),
-        field: cx.new(|cx| TextField::new(cx).with_label("Project name")),
-        saves: 0,
-        tab: "General",
-    });
+    let window = cx.add_window(|_, cx| view(cx));
     let page = window.root(cx).unwrap();
     let mut visual = VisualTestContext::from_window(window.into(), cx);
     visual.simulate_resize(size(px(400.0), px(300.0)));
@@ -98,6 +141,34 @@ fn a_snapshot_lists_each_control_with_its_role_name_and_state(cx: &mut TestAppCo
             .controls
             .iter()
             .any(|control| control.role == Role::TabList)
+    );
+}
+
+#[gpui::test]
+fn a_page_built_from_bezel_components_has_no_problems(cx: &mut TestAppContext) {
+    let (_, mut cx) = open(cx);
+    let snapshot = cx.update(|window, _| Snapshot::of(window));
+    assert_eq!(snapshot.problems(), Vec::new());
+}
+
+#[gpui::test]
+fn problems_name_each_control_an_agent_cannot_find_or_read(cx: &mut TestAppContext) {
+    let (_, mut cx) = show(cx, |_| Broken);
+    let snapshot = cx.update(|window, _| Snapshot::of(window));
+    let problems: Vec<_> = snapshot
+        .problems()
+        .into_iter()
+        .map(|problem| (problem.kind, problem.control.name))
+        .collect();
+    assert_eq!(
+        problems,
+        [
+            (ProblemKind::SelectedTabs(2), None),
+            (ProblemKind::EmptyTabList, None),
+            (ProblemKind::TabOutsideList, Some("Loose".to_owned())),
+            (ProblemKind::Unnamed, None),
+            (ProblemKind::Untoggled, Some("Wi-Fi".to_owned())),
+        ]
     );
 }
 
