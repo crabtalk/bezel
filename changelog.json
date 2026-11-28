@@ -1,5 +1,24 @@
 [
   {
+    "version": "0.2.32",
+    "date": "2026-11-28",
+    "summary": "Tests and agents read a window's controls and glass by name, an app boots in one call, and the docs ship in the crate.",
+    "new": [
+      "`ui::automation` reads a window's controls from its accessibility tree: `Snapshot::of(window)` lists each one's role, name, value, selected or toggled state and actions, and `automation::act` performs an action on the control with a given name. `Snapshot::problems` lists the controls a test or an agent cannot rely on. `window.request_a11y_tree(true)` turns the tree on without assistive technology.",
+      "`tabs::tab`, `tabs::bar` and `TextField` carry accessibility roles, names and state. `TextField::with_label` names a field, and an accessibility `SetValue` replaces its content.",
+      "`surface::Backdrop::painted(window)` lists every glass the last frame painted, native or the renderer's, with its element id, box and clip.",
+      "`ui::init` registers the bundled fonts, sets the appearance and binds every component's keys in one call; `ui::init_components` binds the keys alone. `Theme::window_options` sets a window's background and blur from the theme.",
+      "The docs pages ship inside the `bezel` crate under `docs/`, at the crate's version."
+    ],
+    "changed": [
+      "A window without native materials on macOS, such as a headless run, draws the renderer's glass and its shadow where glass is on, as other platforms do.",
+      "bezel depends on bezel-gpui 0.3.32. An app's own `gpui`, `gpui_platform` and `gpui_web` dependencies move to 0.3.32 with it."
+    ],
+    "fixed": [
+      "A selected `surface::Control` without an id paints its own fill. It used to share one native material id with every other such control, which dropped the whole frame."
+    ]
+  },
+  {
     "version": "0.2.31",
     "date": "2026-11-27",
     "summary": "Canvases open at a fitted or saved camera, and web pages magnify on macOS.",

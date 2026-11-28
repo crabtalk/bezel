@@ -14,10 +14,7 @@ use gpui::{
     App, AppContext as _, Application, ApplicationHandle, Bounds, Entity, WindowBounds,
     WindowOptions, px, size,
 };
-use theme::{
-    AppExt as _, Appearance, Theme,
-    appearance::{self, AppearanceMode},
-};
+use theme::{AppExt as _, Appearance, Theme, appearance::AppearanceMode};
 use wasm_bindgen::{JsCast as _, prelude::Closure, prelude::wasm_bindgen};
 
 /// The built-in palette, set in the Geist faces `ui::register_fonts` loads: the

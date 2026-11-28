@@ -175,11 +175,13 @@ fn glass_without_native_materials_is_the_renderers(cx: &mut TestAppContext) {
     visual.simulate_resize(size(px(300.), px(80.)));
     visual.run_until_parked();
     visual.update(|window, _| {
+        // Where the renderer draws no glass, both surfaces are an opaque fill.
+        let glasses = if theme::LENSED { 2 } else { 0 };
         let scene = window.rendered_scene();
         assert!(scene.native_materials.is_empty());
-        assert_eq!(scene.backdrop_blurs.len(), 2);
+        assert_eq!(scene.backdrop_blurs.len(), glasses);
         let painted = surface::Backdrop::painted(window);
-        assert_eq!(painted.len(), 2);
+        assert_eq!(painted.len(), glasses);
         assert!(painted.iter().all(|backdrop| {
             backdrop.kind == surface::BackdropKind::Renderer { lens: true } && backdrop.id.is_none()
         }));
