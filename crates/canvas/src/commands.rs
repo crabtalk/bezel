@@ -3,7 +3,7 @@ use crate::{
     contain,
     edit::{self, CanvasEditor, Item},
     kind, mindmap,
-    model::{self, End, Node, TextMode},
+    model::{self, End, Node, Shape, TextMode},
 };
 
 impl CanvasEditor {
@@ -11,6 +11,51 @@ impl CanvasEditor {
     pub fn add_node(&mut self, node: Node, at: (i64, i64)) -> Option<String> {
         let root = mindmap::root(self.canvas(), node, at);
         self.added(Some(vec![root]))
+    }
+
+    /// Put `node` down, a fresh id minted, its top-left corner at `at`. A
+    /// group goes beneath everything and takes in the nodes its box holds
+    /// whole, in the one step that adds it.
+    pub fn put_down(&mut self, node: Node, at: (i64, i64)) -> Option<String> {
+        if node.kind != model::GROUP {
+            return self.add_node(node, at);
+        }
+        let Change::AddNode { node: group, .. } = mindmap::root(self.canvas(), node, at) else {
+            return None;
+        };
+        let enclosed: Vec<String> = self
+            .canvas()
+            .nodes
+            .iter()
+            .filter(|inner| {
+                inner.x >= group.x
+                    && inner.y >= group.y
+                    && inner.x + inner.width <= group.x + group.width
+                    && inner.y + inner.height <= group.y + group.height
+            })
+            .map(|inner| inner.id.clone())
+            .collect();
+        let mut changes = Vec::new();
+        for member in &enclosed {
+            let nested = enclosed.iter().any(|other| {
+                other != member
+                    && self
+                        .contents(std::slice::from_ref(other))
+                        .iter()
+                        .any(|inner| inner == member)
+            });
+            if !nested && let Some(change) = contain::hold(self.canvas(), member, Some(&group.id)) {
+                changes.push(change);
+            }
+        }
+        changes.insert(
+            0,
+            Change::AddNode {
+                node: group,
+                index: Some(0),
+            },
+        );
+        self.added(Some(changes))
     }
 
     pub fn group_selected(&mut self, label: &str, padding: i64) -> Option<String> {
@@ -129,6 +174,32 @@ impl CanvasEditor {
                 }
                 node.text_mode = Some(mode);
                 node.extra.remove(kind::MIN_HEIGHT);
+                Some(Change::UpdateNode { node })
+            })
+            .collect::<Vec<_>>();
+        self.submit(changes);
+    }
+
+    /// The outline every selected node has; `None` where they differ or
+    /// none is selected.
+    pub fn selection_shape(&self) -> Option<Shape> {
+        let mut shapes = self
+            .selected_nodes()
+            .into_iter()
+            .filter_map(|id| Some(self.canvas().node(id)?.shape.unwrap_or_default()));
+        let first = shapes.next()?;
+        shapes.all(|shape| shape == first).then_some(first)
+    }
+
+    /// Give every selected node `shape`'s outline. [`Shape::Rect`] is written
+    /// as no shape.
+    pub fn set_selection_shape(&mut self, shape: Shape) {
+        let changes = self
+            .selected_nodes()
+            .into_iter()
+            .filter_map(|id| {
+                let mut node = self.canvas().node(id)?.clone();
+                node.shape = (shape != Shape::Rect).then_some(shape);
                 Some(Change::UpdateNode { node })
             })
             .collect::<Vec<_>>();

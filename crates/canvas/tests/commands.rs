@@ -141,6 +141,30 @@ fn authored_sizes_and_presentation_are_undoable_for_nodes_and_edges() {
     assert!(editor.canvas().nodes.iter().all(|node| node.is_label()));
     assert!(editor.undo());
     assert_eq!(editor.canvas(), &before);
+    assert_eq!(editor.selection_shape(), Some(canvas::model::Shape::Rect));
+    editor.set_selection_shape(canvas::model::Shape::Diamond);
+    assert_eq!(
+        editor.selection_shape(),
+        Some(canvas::model::Shape::Diamond)
+    );
+    assert!(
+        editor
+            .canvas()
+            .nodes
+            .iter()
+            .all(|node| node.shape == Some(canvas::model::Shape::Diamond))
+    );
+    editor.set_selection_shape(canvas::model::Shape::Rect);
+    assert!(
+        editor
+            .canvas()
+            .nodes
+            .iter()
+            .all(|node| node.shape.is_none())
+    );
+    assert!(editor.undo());
+    assert!(editor.undo());
+    assert_eq!(editor.canvas(), &before);
 
     editor.connect("a", &Handle::connect(Side::Right), (250, 120));
     let edge = editor.canvas().edges[0].id.clone();

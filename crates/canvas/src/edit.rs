@@ -25,6 +25,7 @@ use crate::{
     options::Options,
     preview::Preview,
     snap::{Guide, Snap},
+    tool::Armed,
 };
 use gpui::{Pixels, Point, Size, point};
 use std::{cell::OnceCell, collections::HashSet, path::PathBuf, rc::Rc};
@@ -130,6 +131,8 @@ pub struct CanvasEditor {
     events: Vec<CanvasEvent>,
     /// History or a new document replaced what an open editor holds.
     rewound: bool,
+    /// What the next press puts down.
+    armed: Option<Armed>,
 }
 
 impl CanvasEditor {
@@ -165,6 +168,7 @@ impl CanvasEditor {
             guides: Vec::new(),
             events: Vec::new(),
             rewound: false,
+            armed: None,
         }
     }
 
@@ -400,6 +404,17 @@ impl CanvasEditor {
             Item::Node(id) => self.node_can(id, what),
             Item::Edge(id) => self.edge_can(id, what),
         }
+    }
+
+    /// Have the next press put down `armed`'s placement, or, with `None`,
+    /// go back to selecting.
+    pub fn arm(&mut self, armed: Option<Armed>) {
+        self.armed = armed;
+    }
+
+    /// What the next press puts down.
+    pub fn armed(&self) -> Option<&Armed> {
+        self.armed.as_ref()
     }
 
     pub fn node_can(&self, id: &str, what: Capability) -> bool {

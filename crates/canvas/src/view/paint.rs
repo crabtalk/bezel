@@ -283,7 +283,10 @@ impl CanvasView {
     ) -> impl IntoElement + use<> {
         let (z, pan) = (self.editor.zoom(), self.editor.pan());
         let grabbing = self.holding.is_some();
-        let cursor = self.holding.and_then(|ix| self.tools[ix].cursor());
+        let cursor = self
+            .holding
+            .and_then(|ix| self.tools[ix].cursor())
+            .or_else(|| self.editor.armed().map(|_| CursorStyle::Crosshair));
         let pending = &self.editor.pending;
         // Connectors a drop would cut, and the ones it would make.
         let cut: HashSet<&str> = pending
@@ -463,6 +466,7 @@ pub(super) fn ends_of(
             .spot
             .on(rect(id)?)
     };
+    let (from_end, to_end) = edge.ends();
     Some(Ends {
         from: rect(&edge.from_node)?,
         to: rect(&edge.to_node)?,
@@ -470,7 +474,7 @@ pub(super) fn ends_of(
         to_anchor: anchor(&edge.to_node, Which::To),
         from_side: edge.from_side,
         to_side: edge.to_side,
-        from_end: edge.from_end.unwrap_or(End::None),
-        to_end: edge.to_end.unwrap_or(End::Arrow),
+        from_end,
+        to_end,
     })
 }

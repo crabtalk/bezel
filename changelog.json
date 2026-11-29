@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.2.34",
+    "date": "2026-11-29",
+    "summary": "Whiteboard building blocks for the canvas: tools a host arms to put notes, shapes, frames and arrows down at the next press, and outlines and end marks read and set on the selection.",
+    "new": [
+      "`CanvasEditor::arm` and `CanvasEditor::armed`, with `tool::Place`: a host arms a `tool::Placement`, a node like a given one or an edge, and the next left press puts it down. A click puts a node at its own size centred on the press and a drag spans the box dragged out; a group goes beneath everything and takes in the nodes it holds whole, in one undo step; an edge is dragged from one node and let go on another. `Armed::sticky` stays armed after a placement, Escape disarms, and the pointer is a crosshair while a tool is armed.",
+      "`CanvasEditor::put_down` adds a node with its top-left corner at a point; a group goes beneath everything holding the nodes it encloses.",
+      "`CanvasEditor::selection_shape` and `CanvasEditor::set_selection_shape` read and set the selected nodes' outline.",
+      "`Edge::ends`: the marks an edge is drawn with at its start and its end, defaults applied.",
+      "`Node::side_facing`: the side of a node's box that faces a point.",
+      "`keys::idle()`: the key context a host binds in to reach a focused canvas while nothing on it is being typed in."
+    ],
+    "changed": [
+      "`tool::defaults` offers a press to `Place` right after Space-pan; with nothing armed it takes none."
+    ]
+  },
+  {
     "version": "0.2.33",
     "date": "2026-11-29",
     "summary": "bezel on iOS: native glass, iOS-measured defaults, touch, compact layouts and the safe area; pages save as PDF; and a simulator suite that drives it all with real touches.",
