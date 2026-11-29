@@ -57,6 +57,16 @@ fn unsupported_browser_reports_errors_and_stays_disabled(cx: &mut TestAppContext
             });
         });
     }
+    let pdf = cx.update(|_, cx| view.read(cx).pdf(cx));
+    let refused = Rc::new(RefCell::new(None));
+    cx.foreground_executor()
+        .spawn({
+            let refused = refused.clone();
+            async move { *refused.borrow_mut() = Some(pdf.await.is_err()) }
+        })
+        .detach();
+    cx.run_until_parked();
+    assert_eq!(*refused.borrow(), Some(true));
     assert_eq!(errors.borrow().len(), 4);
     assert!(!DataStore::SUPPORTS_MANAGEMENT);
     assert!(!WebView::HAS_INSPECTOR);

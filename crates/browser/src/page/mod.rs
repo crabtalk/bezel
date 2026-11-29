@@ -18,6 +18,9 @@ mod script;
 
 pub(crate) type SnapshotDone = Box<dyn FnOnce(Result<Arc<RenderImage>, String>) + Send>;
 
+/// Where a page's PDF goes, or why there is none.
+pub(crate) type PdfDone = Box<dyn FnOnce(Result<Vec<u8>, String>)>;
+
 pub(crate) trait Present {
     fn available(&self, window: &Window) -> bool {
         window.native_surfaces.views
@@ -443,6 +446,15 @@ impl Page {
 
     fn built(&self) -> Option<&wry::WebView> {
         self.view.get()?.as_ref()
+    }
+
+    /// The page as a PDF `width` by `height` CSS pixels from its top left.
+    pub(crate) fn pdf(&self, width: f64, height: f64, done: PdfDone) {
+        let Some(view) = self.built() else {
+            done(Err("page has not rendered".into()));
+            return;
+        };
+        platform::pdf(view, width, height, done);
     }
 
     pub(crate) fn snapshot(&self, done: SnapshotDone) {
