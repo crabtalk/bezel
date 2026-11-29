@@ -185,10 +185,17 @@ impl Gallery {
                                                 label = label.with_badge(*badge);
                                             }
                                         }
+                                        let close =
+                                            tabs::close(&theme, key, tabs::Close::OnHover)
+                                                .on_click(cx.listener(move |view, _, _, cx| {
+                                                    cx.stop_propagation();
+                                                    view.navigation.strip.close(&key);
+                                                    cx.notify();
+                                                }));
                                         let tab = tabs::tab(
                                             &theme,
                                             key,
-                                            label,
+                                            label.with_close(close),
                                             match front {
                                                 true => tabs::State::Focused,
                                                 false => tabs::State::Resting,
@@ -197,15 +204,7 @@ impl Gallery {
                                         .on_click(cx.listener(move |view, _, _, cx| {
                                             view.navigation.strip.activate(&key);
                                             cx.notify();
-                                        }))
-                                        .child(
-                                            tabs::close(&theme, key, tabs::Close::OnHover)
-                                                .on_click(cx.listener(move |view, _, _, cx| {
-                                                    cx.stop_propagation();
-                                                    view.navigation.strip.close(&key);
-                                                    cx.notify();
-                                                })),
-                                        );
+                                        }));
                                         (key, tab)
                                     }),
                                 )
