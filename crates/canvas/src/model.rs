@@ -311,6 +311,14 @@ fn text_size(size: Option<f32>) -> f32 {
 }
 
 impl Edge {
+    /// The marks at its start and its end, as they are drawn.
+    pub fn ends(&self) -> (End, End) {
+        (
+            self.from_end.unwrap_or(End::None),
+            self.to_end.unwrap_or(End::Arrow),
+        )
+    }
+
     pub fn text_size(&self) -> f32 {
         text_size(self.font_size)
     }

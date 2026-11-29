@@ -3,7 +3,7 @@ use crate::{
     contain,
     edit::{self, CanvasEditor, Item},
     kind, mindmap,
-    model::{self, End, Node, TextMode},
+    model::{self, End, Node, Shape, TextMode},
 };
 
 impl CanvasEditor {
@@ -129,6 +129,32 @@ impl CanvasEditor {
                 }
                 node.text_mode = Some(mode);
                 node.extra.remove(kind::MIN_HEIGHT);
+                Some(Change::UpdateNode { node })
+            })
+            .collect::<Vec<_>>();
+        self.submit(changes);
+    }
+
+    /// The outline every selected node has; `None` where they differ or
+    /// none is selected.
+    pub fn selection_shape(&self) -> Option<Shape> {
+        let mut shapes = self
+            .selected_nodes()
+            .into_iter()
+            .filter_map(|id| Some(self.canvas().node(id)?.shape.unwrap_or_default()));
+        let first = shapes.next()?;
+        shapes.all(|shape| shape == first).then_some(first)
+    }
+
+    /// Give every selected node `shape`'s outline. [`Shape::Rect`] is written
+    /// as no shape.
+    pub fn set_selection_shape(&mut self, shape: Shape) {
+        let changes = self
+            .selected_nodes()
+            .into_iter()
+            .filter_map(|id| {
+                let mut node = self.canvas().node(id)?.clone();
+                node.shape = (shape != Shape::Rect).then_some(shape);
                 Some(Change::UpdateNode { node })
             })
             .collect::<Vec<_>>();
