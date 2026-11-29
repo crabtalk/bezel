@@ -377,12 +377,12 @@ fn ansi(table: [u32; 16]) -> [gpui::Hsla; 16] {
 const SYSTEM_SANS: &str = ".SystemUIFont";
 
 /// The mono face has no alias of its own, so each backend is named here.
-/// macOS wants the dot-name — "SF Mono" does not resolve. wasm has only what
+/// macOS and iOS want the dot-name — "SF Mono" does not resolve. wasm has only what
 /// gpui-web bundles, which `.ZedMono` names.
 fn system_mono() -> &'static str {
     if cfg!(target_family = "wasm") {
         ".ZedMono"
-    } else if cfg!(target_os = "macos") {
+    } else if cfg!(any(target_os = "macos", target_os = "ios")) {
         ".AppleSystemUIFontMonospaced"
     } else if cfg!(target_os = "windows") {
         // Ships with Windows 11 and with Terminal. Nothing names a second

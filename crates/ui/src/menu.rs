@@ -931,6 +931,7 @@ impl<V: 'static> Tree<V> {
         let width = width(cx);
         let rows = div()
             .id(rows_id.clone())
+            .role(gpui::Role::Menu)
             .p(px(popover::MENU_PAD))
             .children(visible.iter().map(|&row| {
                 let item = &items[row];
@@ -1002,7 +1003,10 @@ impl<V: 'static> Tree<V> {
                     disabled_row(theme).id(id.clone())
                 };
                 let selector = format!("{}/{label}", self.id);
-                let row = row.debug_selector(move || selector);
+                let row = row
+                    .role(gpui::Role::MenuItem)
+                    .aria_label(label.clone())
+                    .debug_selector(move || selector);
                 let row = row.when_some(hint, |row, hint| {
                     row.tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
                 });

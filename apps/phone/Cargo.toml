@@ -1,0 +1,20 @@
+[package]
+name = "phone"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+bezel.workspace = true
+browser.workspace = true
+gpui.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+gpui_platform.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true

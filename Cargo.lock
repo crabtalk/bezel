@@ -1088,6 +1088,7 @@ dependencies = [
  "bezel-motion",
  "bezel-theme",
  "libc",
+ "serde_json",
  "unicode-segmentation",
  "usvg",
  "web-time",
@@ -5188,6 +5189,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c6fd9027e2d9319be6349febd1db4e8d02aa544921200c9b777720ac34a3aa89"
 dependencies = [
  "siphasher",
+]
+
+[[package]]
+name = "phone"
+version = "0.2.32"
+dependencies = [
+ "bezel",
+ "bezel-browser",
+ "bezel-gpui",
+ "bezel-gpui-platform",
+ "serde_json",
 ]
 
 [[package]]

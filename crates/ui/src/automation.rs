@@ -8,10 +8,14 @@
 //! frame's.
 
 use gpui::{
-    App, Window,
+    App, Bounds, Pixels, Window,
     accesskit::{Action, ActionData, ActionRequest, Node, NodeId, Role, Toggled, TreeId},
+    point, px,
 };
 use std::{collections::HashMap, fmt};
+
+/// What starts each line [`report`] prints.
+pub const REPORT_PREFIX: &str = "bezel-automation ";
 
 /// One control of the last frame: every node of the tree but the window's root
 /// and the runs of text inside the controls.
@@ -25,13 +29,15 @@ pub struct Control {
     pub placeholder: Option<String>,
     pub toggled: Option<Toggled>,
     pub selected: Option<bool>,
+    /// Where it lies in the window, in points.
+    pub bounds: Option<Bounds<Pixels>>,
     pub actions: Vec<Action>,
     /// The nearest control it sits inside.
     pub within: Option<NodeId>,
 }
 
 impl Control {
-    fn read(id: NodeId, node: &Node, within: Option<NodeId>) -> Self {
+    fn read(id: NodeId, node: &Node, within: Option<NodeId>, scale: f32) -> Self {
         Self {
             id,
             role: node.role(),
@@ -40,6 +46,14 @@ impl Control {
             placeholder: node.placeholder().map(str::to_owned),
             toggled: node.toggled(),
             selected: node.is_selected(),
+            // gpui writes a node's bounds in device pixels.
+            bounds: node.bounds().map(|rect| {
+                let points = |value: f64| px(value as f32 / scale);
+                Bounds::from_corners(
+                    point(points(rect.x0), points(rect.y0)),
+                    point(points(rect.x1), points(rect.y1)),
+                )
+            }),
             actions: (0..=u8::MAX)
                 .map_while(Action::n)
                 .filter(|action| node.supports_action(*action))
@@ -78,7 +92,7 @@ impl Snapshot {
             let Some(node) = nodes.get(&id) else { continue };
             let listed = id != root && node.role() != Role::Label;
             if listed {
-                controls.push(Control::read(id, node, within));
+                controls.push(Control::read(id, node, within, window.scale_factor()));
             }
             let within = if listed { Some(id) } else { within };
             stack.extend(node.children().iter().rev().map(|child| (*child, within)));
@@ -176,6 +190,76 @@ pub enum ProblemKind {
     TabOutsideList,
     /// A switch or a checkbox says neither on nor off.
     Untoggled,
+}
+
+/// Prints the window's state to stderr each time it changes, one line of JSON
+/// after [`REPORT_PREFIX`], for a test driving the app from outside it (a
+/// simulator, a device): its [`Snapshot`]'s `controls`, the number of
+/// `backdrops` the last frame painted ([`crate::surface::Backdrop::painted`]),
+/// the theme's `appearance`, the window's `size` in points and its effective
+/// `insets` (`Window::insets`) as `[top, right, bottom, left]`. Requests the
+/// window's accessibility tree; runs for as long as the window does.
+pub fn report(window: &mut Window, cx: &mut App) {
+    window.request_a11y_tree(true);
+    window
+        .spawn(cx, async move |cx| {
+            let mut last = None;
+            loop {
+                cx.background_executor()
+                    .timer(std::time::Duration::from_millis(100))
+                    .await;
+                let Ok(state) = cx.update(|window, cx| {
+                    let mut state = Snapshot::of(window).to_json();
+                    state["backdrops"] = crate::surface::Backdrop::painted(window).len().into();
+                    state["appearance"] = format!("{:?}", theme::Theme::of(cx).appearance).into();
+                    let size = window.viewport_size();
+                    state["size"] = [f32::from(size.width), f32::from(size.height)].into();
+                    let insets = window.insets().effective();
+                    state["insets"] = [
+                        f32::from(insets.top),
+                        f32::from(insets.right),
+                        f32::from(insets.bottom),
+                        f32::from(insets.left),
+                    ]
+                    .into();
+                    state
+                }) else {
+                    return;
+                };
+                if last.as_ref() != Some(&state) {
+                    eprintln!("{REPORT_PREFIX}{state}");
+                    last = Some(state);
+                }
+            }
+        })
+        .detach();
+}
+
+impl Snapshot {
+    /// The controls as JSON: each one's role, name, value, toggled and
+    /// selected state, and bounds in points as `[x, y, width, height]`.
+    pub fn to_json(&self) -> serde_json::Value {
+        let controls: Vec<_> = self
+            .controls
+            .iter()
+            .map(|control| {
+                serde_json::json!({
+                    "role": format!("{:?}", control.role),
+                    "name": control.name,
+                    "value": control.value,
+                    "toggled": control.toggled.map(|toggled| format!("{toggled:?}")),
+                    "selected": control.selected,
+                    "bounds": control.bounds.map(|bounds| [
+                        f32::from(bounds.origin.x),
+                        f32::from(bounds.origin.y),
+                        f32::from(bounds.size.width),
+                        f32::from(bounds.size.height),
+                    ]),
+                })
+            })
+            .collect();
+        serde_json::json!({ "controls": controls })
+    }
 }
 
 /// Why [`act`] did nothing.

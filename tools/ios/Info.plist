@@ -5,13 +5,13 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleExecutable</key>
-	<string>hello</string>
+	<string>$(EXECUTABLE)</string>
 	<key>CFBundleIdentifier</key>
-	<string>dev.bezel.hello</string>
+	<string>dev.bezel.$(EXECUTABLE)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>Hello</string>
+	<string>$(NAME)</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>

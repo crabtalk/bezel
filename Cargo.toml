@@ -19,6 +19,7 @@ members = [
     "apps/gallery",
     "apps/web",
     "apps/hello",
+    "apps/phone",
     "apps/browse",
     "apps/parity",
 ]
