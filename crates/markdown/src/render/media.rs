@@ -304,6 +304,24 @@ impl Bookmark<'_> {
                     .child(div().truncate().child(label)),
             );
 
+        let embed = matches!(form, Form::Embed(_));
+        let pictured = preview.image.is_some();
+        // A cover is the card's width at its image's own ratio, cropped about
+        // its centre past `cap`; [`CARD_COVER_RATIO`] holds its place until
+        // the image is in. A side picture fills its fixed panel.
+        let cap: gpui::Length = match height {
+            Some(_) => gpui::relative(1.).into(),
+            None => px(CARD_COVER_MAX * scale).into(),
+        };
+        let stand_in = move || {
+            div()
+                .w_full()
+                .max_h(cap)
+                .aspect_ratio(CARD_COVER_RATIO)
+                .flex()
+                .items_center()
+                .justify_center()
+        };
         let picture = corners(div(), form)
             .bg(theme.surface)
             .flex()
@@ -311,8 +329,27 @@ impl Bookmark<'_> {
             .justify_center()
             .overflow_hidden()
             .child(match preview.image {
+                Some(image) if embed => corners(
+                    img(image).w_full().max_h(cap).object_fit(ObjectFit::Cover),
+                    form,
+                )
+                .with_loading(move || stand_in().into_any_element())
+                .with_fallback(move || {
+                    stand_in()
+                        .child(mark(CARD_COVER * scale))
+                        .into_any_element()
+                })
+                .into_any_element(),
                 Some(image) => corners(img(image).size_full().object_fit(ObjectFit::Cover), form)
-                    .with_fallback(move || mark(CARD_COVER * scale))
+                    .with_fallback(move || {
+                        div()
+                            .size_full()
+                            .flex()
+                            .items_center()
+                            .justify_center()
+                            .child(mark(CARD_COVER * scale))
+                            .into_any_element()
+                    })
                     .into_any_element(),
                 None => mark(CARD_COVER * scale),
             });
@@ -334,17 +371,25 @@ impl Bookmark<'_> {
                 crate::app::link::open(crate::Link::new(&open, base.as_deref()), window, cx)
             });
 
-        if matches!(form, Form::Embed(_)) {
+        if embed {
             card.flex_col()
                 .when_some(height, |el, height| el.h(height))
                 .child(
                     picture
                         .w_full()
                         .min_h_0()
-                        .when(height.is_some(), |el| el.flex_1())
-                        .when(height.is_none(), |el| el.h(px(CARD_COVER_HEIGHT * scale))),
+                        .map(|el| match (pictured, height) {
+                            (true, _) => el.flex_shrink(1.),
+                            (false, Some(_)) => el.flex_1(),
+                            (false, None) => el.h(px(CARD_COVER_HEIGHT * scale)),
+                        }),
                 )
-                .child(words.w_full().flex_none())
+                .child(
+                    words
+                        .w_full()
+                        .when(height.is_some() && pictured, |el| el.flex_1())
+                        .when(!(height.is_some() && pictured), |el| el.flex_none()),
+                )
         } else {
             card.h(height.unwrap_or_else(|| px(CARD_HEIGHT * scale)))
                 .child(words.flex_1())

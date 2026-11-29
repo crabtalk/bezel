@@ -77,10 +77,17 @@ const INLINE_CODE_INSET_Y: f32 = 2.0;
 const MENTION_CARD_WIDTH: f32 = 320.0;
 /// Bookmark metrics. Notion's card: 180px of image beside the text, and a
 /// height that fits a title, two lines of blurb and a footer. A cover moves
-/// that image above the text and gives it the card's full width.
+/// that image above the text and gives it the card's full width at its own
+/// ratio, as Apple's link previews (`LPLinkView`) do.
 const CARD_HEIGHT: f32 = 116.0;
 const CARD_IMAGE_WIDTH: f32 = 180.0;
+/// A cover's height where the page has no image.
 const CARD_COVER_HEIGHT: f32 = 200.0;
+/// The tallest a cover grows; a taller image is cropped to it about its centre.
+const CARD_COVER_MAX: f32 = 400.0;
+/// Width over height of an Open Graph image, the 1200×630 Facebook, X,
+/// LinkedIn and Slack ask a page for: a cover's shape until its image is in.
+const CARD_COVER_RATIO: f32 = 1200.0 / 630.0;
 const CARD_PADDING: f32 = 14.0;
 const CARD_BORDER: f32 = 1.0;
 const CARD_ICON: f32 = 16.0;
