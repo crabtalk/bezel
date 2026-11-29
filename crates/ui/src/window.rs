@@ -1,6 +1,7 @@
 //! [`frame`] — the border, corners, shadow and resize edges of a window the
 //! system does not decorate. [`content`] — the card an app's main view sits
-//! on, inside that window.
+//! on, inside that window. [`safe_area`] — the region of a window the system's
+//! own UI and the keyboard leave clear.
 //!
 //! `Window::window_decorations` answers which of the two is in force, and it
 //! is not a target: GNOME has never implemented `xdg-decoration`, so a Wayland
@@ -138,6 +139,21 @@ pub fn content(floating: bool, cx: &App) -> Div {
         }),
         false => div().bg(theme.window_bg()),
     }
+}
+
+/// `child` kept inside the window's safe area and above the keyboard
+/// (`Window::insets`), as SwiftUI lays a view out by default: the inset is this
+/// div's padding, so a background set on it reaches the window's edges.
+/// Everywhere but iOS the insets are zero and the padding is none.
+pub fn safe_area(child: impl IntoElement, window: &Window) -> Div {
+    let insets = window.insets().effective();
+    div()
+        .size_full()
+        .pt(insets.top)
+        .pr(insets.right)
+        .pb(insets.bottom)
+        .pl(insets.left)
+        .child(child)
 }
 
 /// A floating [`content`] card sitting back, beside a raised one: the same

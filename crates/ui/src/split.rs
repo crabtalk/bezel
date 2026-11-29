@@ -1,14 +1,29 @@
 //! Two panes with a draggable divider. The host owns and persists the ratio.
+//!
+//! In a compact window ([`gpui::SizeClass::Compact`]) a side-by-side split
+//! shows one pane at a time, as SwiftUI's `NavigationSplitView` collapses into
+//! a stack: the first pane, the stack's root, until the host shows the second
+//! with [`Split::compact`].
 
 use crate::widgets::{self, Layout, SplitStyle};
 use gpui::{
-    AnyElement, App, Axis, DragMoveEvent, ElementId, Empty, IntoElement, MouseButton, Pixels,
-    Refineable, RenderOnce, StyleRefinement, Window, div, prelude::*, px,
+    AnyElement, App, Axis, BackGestureEvent, BackGesturePhase, DragMoveEvent, ElementId, Empty,
+    IntoElement, MouseButton, Pixels, Refineable, RenderOnce, SizeClass, StyleRefinement, Window,
+    div, prelude::*, px,
 };
+use std::rc::Rc;
 use theme::Theme;
 
 #[derive(Clone)]
 struct Drag(ElementId);
+
+/// One of a [`Split`]'s two panes.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Pane {
+    #[default]
+    First,
+    Second,
+}
 
 #[derive(Default)]
 struct Gesture {
@@ -28,10 +43,13 @@ pub struct Split {
     ratio: f32,
     min: Pixels,
     resized: Option<Box<Resize>>,
+    shown: Pane,
+    back: Option<Rc<Back>>,
     style: StyleRefinement,
 }
 
 type Resize = dyn Fn(&f32, &mut Window, &mut App);
+type Back = dyn Fn(&BackGestureEvent, &mut Window, &mut App);
 
 impl Split {
     pub fn horizontal(
@@ -47,6 +65,8 @@ impl Split {
             ratio: 0.5,
             min: px(0.0),
             resized: None,
+            shown: Pane::First,
+            back: None,
             style: StyleRefinement::default(),
         }
     }
@@ -77,6 +97,24 @@ impl Split {
         self.resized = Some(Box::new(resized));
         self
     }
+
+    /// The pane a side-by-side split shows alone in a compact window.
+    /// [`Pane::First`] until the host navigates into the second.
+    pub fn compact(mut self, shown: Pane) -> Self {
+        self.shown = shown;
+        self
+    }
+
+    /// Called when the platform's back gesture (iOS's swipe from the leading
+    /// edge) commits while a compact split shows its second pane. The host
+    /// goes back by showing [`Pane::First`].
+    pub fn on_back(
+        mut self,
+        back: impl Fn(&BackGestureEvent, &mut Window, &mut App) + 'static,
+    ) -> Self {
+        self.back = Some(Rc::new(back));
+        self
+    }
 }
 
 impl Styled for Split {
@@ -87,6 +125,25 @@ impl Styled for Split {
 
 impl RenderOnce for Split {
     fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
+        if self.axis == Axis::Horizontal && window.horizontal_size_class() == SizeClass::Compact {
+            let back = self.back.filter(|_| self.shown == Pane::Second);
+            let mut frame = div()
+                .id(self.id)
+                .size_full()
+                .when_some(back, |frame, back| {
+                    frame.on_back_gesture(move |event, window, cx| {
+                        if event.phase == BackGesturePhase::Committed {
+                            back(event, window, cx);
+                        }
+                    })
+                })
+                .child(match self.shown {
+                    Pane::First => self.first,
+                    Pane::Second => self.second,
+                });
+            frame.style().refine(&self.style);
+            return frame.into_any_element();
+        }
         let gesture = window.use_keyed_state(self.id.clone(), cx, |_, _| Gesture::default());
         let held = gesture.read(cx).held;
         let pressed = gesture.clone();
@@ -178,6 +235,6 @@ impl RenderOnce for Split {
             .child(handle)
             .child(pane(self.second, 1.0 - self.ratio));
         frame.style().refine(&self.style);
-        frame
+        frame.into_any_element()
     }
 }
