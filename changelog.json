@@ -1,5 +1,31 @@
 [
   {
+    "version": "0.2.33",
+    "date": "2026-11-29",
+    "summary": "bezel on iOS: native glass, iOS-measured defaults, touch, compact layouts and the safe area; pages save as PDF; and a simulator suite that drives it all with real touches.",
+    "new": [
+      "iOS is a supported platform. `tools/ios/run.sh <package>` builds any app in `apps/` for the simulator or a device, bundles it and launches it.",
+      "`context_menu::SecondaryPress::on_secondary_press` opens a menu on a right press with a pointer and on a long press on touch. The text field, markdown images, the canvas, the editor and the gallery open their menus through it.",
+      "`ui::split::Split::compact` and `Split::on_back`: in a compact window a side-by-side split shows one pane at a time, and hears iOS's back swipe while the second shows.",
+      "`ui::window::safe_area` keeps its child clear of the status bar, the home indicator and the keyboard, with a background that reaches the window's edges.",
+      "`theme::HOVERS`: whether the platform's primary input hovers; off on iOS.",
+      "`WebView::pdf` saves a page's whole length as a one-page PDF at its viewport width, with text kept as text, on macOS and Windows; parked and 1px-presented pages included.",
+      "`ui::automation`: each control's `bounds`, and `automation::report`, which prints a window's state as JSON when it changes for a test driving the app from outside.",
+      "`apps/phone` and its simulator suite drive the iOS behaviours with real touches through idb."
+    ],
+    "changed": [
+      "`theme::LENSED` is on for iOS, so `Brand::default().glass` is on there and surfaces use UIKit's native glass.",
+      "On iOS the type ladder, control heights and `Theme::CONTENT_MARGIN` are iOS's own, measured on iOS 26.5; macOS's values are unchanged.",
+      "A pinned appearance goes through gpui's `set_window_appearance` on every platform, so it reaches UIKit on iOS.",
+      "A tab's `Close::OnHover` shows its `×` always where the platform's input does not hover.",
+      "Menu rows carry the `MenuItem` role and their label, and the menu list `Menu`.",
+      "bezel depends on bezel-gpui 0.3.34. An app's own `gpui`, `gpui_platform` and `gpui_web` dependencies move to 0.3.34 with it."
+    ],
+    "fixed": [
+      "An app using the system monospace face crashed on iOS, which was given Linux's DejaVu Sans Mono; iOS takes macOS's system mono."
+    ]
+  },
+  {
     "version": "0.2.32",
     "date": "2026-11-28",
     "summary": "Tests and agents read a window's controls and glass by name, an app boots in one call, and the docs ship in the crate.",
