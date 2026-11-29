@@ -36,6 +36,18 @@ actions!(
     ]
 );
 
+/// The context a host binds a key in to have it reach the canvas while it is
+/// focused and nothing on it is being typed in.
+pub fn idle() -> String {
+    format!(
+        "{} && !{} && !{} && !{}",
+        view::CONTEXT,
+        editor::CONTEXT,
+        editing::FIELD_CONTEXT,
+        editing::TEXT_CONTEXT
+    )
+}
+
 /// The default keymap, as data. Escape is bound over the editor's own so
 /// it leaves a node, which is why [`super::init`] runs after `editor::init`.
 pub fn bindings(cx: &App) -> Vec<KeyBinding> {
