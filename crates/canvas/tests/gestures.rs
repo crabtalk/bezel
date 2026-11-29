@@ -2,8 +2,8 @@ use canvas::{
     Canvas, CanvasEditor, Snap,
     handle::{Handle, Role, Spot},
     layout,
-    model::Side,
-    tool::{Hand, Hit, Pointer, Resize, Select, SpacePan, Tool},
+    model::{self, Node, Side},
+    tool::{Armed, Hand, Hit, Place, Placement, Pointer, Resize, Select, SpacePan, Tool, Wish},
 };
 use gpui::{CursorStyle, Modifiers, MouseButton, point, px, size};
 
@@ -502,4 +502,160 @@ fn repeated_duplicate_previews_leave_only_the_final_copy() {
     assert_eq!(editor.canvas().nodes.last().unwrap().x, 190);
     assert!(editor.undo());
     assert_eq!(editor.canvas().nodes.len(), 2);
+}
+
+fn armed(placement: Placement, sticky: bool) -> Option<Armed> {
+    Some(Armed { placement, sticky })
+}
+
+fn note() -> Placement {
+    Placement::Node(Box::new(Node {
+        kind: model::TEXT.into(),
+        width: 200,
+        height: 100,
+        color: Some("3".into()),
+        ..Node::default()
+    }))
+}
+
+/// Press at `from`, drag to `to` and let go, through `tool`.
+fn gesture(
+    tool: &mut Place,
+    editor: &mut CanvasEditor,
+    hit: Hit,
+    from: (f32, f32),
+    to: (f32, f32),
+) -> Wish {
+    let mut pointer = pointer(hit);
+    pointer.at = point(from.0, from.1);
+    assert!(tool.press(&pointer, &mut Hand::new(editor)));
+    pointer.at = point(to.0, to.1);
+    pointer.hit = Hit::Nothing;
+    tool.drag(&pointer, &mut Hand::new(editor));
+    let mut hand = Hand::new(editor);
+    tool.release(&pointer, &mut hand);
+    hand.wish
+}
+
+#[test]
+fn a_click_puts_the_armed_node_down_centred_and_goes_back_to_selecting() {
+    let mut editor = editor();
+    editor.arm(armed(note(), false));
+    let wish = gesture(
+        &mut Place::default(),
+        &mut editor,
+        Hit::Nothing,
+        (1000., 1000.),
+        (1000., 1000.),
+    );
+    let placed = editor.canvas().nodes.last().unwrap().clone();
+    assert_eq!(
+        (placed.x, placed.y, placed.width, placed.height),
+        (900, 950, 200, 100)
+    );
+    assert_eq!(placed.color.as_deref(), Some("3"));
+    assert_eq!(editor.selected(), Some(placed.id.as_str()));
+    assert_eq!(wish, Wish::EditAdded(placed.id));
+    assert_eq!(editor.armed(), None);
+}
+
+#[test]
+fn a_drag_spans_the_box_and_a_sticky_tool_stays_armed() {
+    let mut editor = editor();
+    editor.arm(armed(note(), true));
+    gesture(
+        &mut Place::default(),
+        &mut editor,
+        Hit::Nothing,
+        (1300., 900.),
+        (1000., 700.),
+    );
+    let placed = editor.canvas().nodes.last().unwrap();
+    assert_eq!(
+        (placed.x, placed.y, placed.width, placed.height),
+        (1000, 700, 300, 200)
+    );
+    assert!(editor.armed().is_some());
+}
+
+#[test]
+fn a_dragged_group_goes_beneath_and_takes_in_what_it_holds_whole_in_one_step() {
+    let mut editor = editor();
+    let before = editor.canvas().clone();
+    editor.arm(armed(
+        Placement::Node(Box::new(Node {
+            kind: model::GROUP.into(),
+            width: 400,
+            height: 400,
+            ..Node::default()
+        })),
+        false,
+    ));
+    gesture(
+        &mut Place::default(),
+        &mut editor,
+        Hit::Nothing,
+        (50., 50.),
+        (450., 250.),
+    );
+    let group = editor.canvas().nodes[0].clone();
+    assert_eq!(group.kind, model::GROUP);
+    let held = |id: &str| {
+        editor
+            .canvas()
+            .node(id)
+            .unwrap()
+            .extra
+            .get("container")
+            .cloned()
+    };
+    assert_eq!(held("a"), Some(group.id.clone().into()));
+    assert_eq!(held("b"), None);
+    assert!(editor.undo());
+    assert_eq!(editor.canvas(), &before);
+}
+
+#[test]
+fn an_armed_edge_joins_the_node_it_starts_on_to_the_one_it_ends_on() {
+    let mut editor = editor();
+    editor.arm(armed(Placement::Edge, false));
+    gesture(
+        &mut Place::default(),
+        &mut editor,
+        Hit::Node("a".into()),
+        (200., 150.),
+        (2000., 2000.),
+    );
+    assert!(editor.canvas().edges.is_empty());
+    editor.arm(armed(Placement::Edge, false));
+    gesture(
+        &mut Place::default(),
+        &mut editor,
+        Hit::Node("a".into()),
+        (200., 150.),
+        (550., 350.),
+    );
+    let edge = &editor.canvas().edges[0];
+    assert_eq!((edge.from_node.as_str(), edge.to_node.as_str()), ("a", "b"));
+    assert_eq!(editor.armed(), None);
+}
+
+#[test]
+fn an_armed_tool_leaves_space_pan_handles_and_other_buttons_to_the_canvas() {
+    let mut editor = editor();
+    editor.arm(armed(note(), false));
+    let mut tool = Place::default();
+    let mut panning = pointer(Hit::Nothing);
+    panning.space = true;
+    assert!(!tool.press(&panning, &mut Hand::new(&mut editor)));
+    let mut middle = pointer(Hit::Nothing);
+    middle.button = MouseButton::Middle;
+    assert!(!tool.press(&middle, &mut Hand::new(&mut editor)));
+    let handle = pointer(Hit::Handle {
+        owner: "a".into(),
+        handle: Handle::connect(Side::Right),
+    });
+    assert!(!tool.press(&handle, &mut Hand::new(&mut editor)));
+    editor.arm(armed(Placement::Edge, false));
+    assert!(!tool.press(&pointer(Hit::Nothing), &mut Hand::new(&mut editor)));
 }

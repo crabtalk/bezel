@@ -514,6 +514,7 @@ impl Render for CanvasView {
             .on_action(cx.listener(|this, _: &keys::Deselect, _, cx| {
                 this.cancel(cx);
                 this.update_editor(cx, |editor| {
+                    editor.arm(None);
                     editor.select(None);
                     editor.select_edge(None);
                 });

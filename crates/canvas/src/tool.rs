@@ -17,7 +17,7 @@ use crate::{
     handle::{Handle, Role, Which},
     kind::{self, Capability, Sizing},
     mindmap,
-    model::{Canvas, Edge, Node, Side},
+    model::{self, Canvas, Edge, Node, Side},
     snap::{self, Guide, Snap},
 };
 use gpui::{CursorStyle, Modifiers, MouseButton, Pixels, Point};
@@ -108,6 +108,26 @@ pub enum Sketch {
     },
 }
 
+/// What an armed [`Place`] puts down at the next press.
+#[derive(Clone, Debug, PartialEq)]
+pub enum Placement {
+    /// A node like this one, under a fresh id: a click puts it down at its
+    /// own size, centred where the press landed; a drag spans the box dragged
+    /// out. A group takes in the nodes the box holds whole.
+    Node(Box<Node>),
+    /// An edge, dragged from one node and let go on another.
+    Edge,
+}
+
+/// A placement the host armed through [`CanvasEditor::arm`].
+#[derive(Clone, Debug, PartialEq)]
+pub struct Armed {
+    pub placement: Placement,
+    /// Stays armed after a placement; otherwise the editor goes back to
+    /// selecting.
+    pub sticky: bool,
+}
+
 pub trait Tool {
     /// Whether this tool takes the press. It then holds the pointer until it
     /// comes up, and no other tool sees it.
@@ -142,11 +162,12 @@ pub trait Tool {
     }
 }
 
-/// Connect, resize, reconnect, edge pick, marquee, create, select and drag,
-/// and pan — in the order a press is offered to them.
+/// Place, connect, resize, reconnect, edge pick, marquee, create, select and
+/// drag, and pan — in the order a press is offered to them.
 pub fn defaults() -> Vec<Box<dyn Tool>> {
     vec![
         Box::new(SpacePan::default()),
+        Box::new(Place::default()),
         Box::new(Connect::default()),
         Box::new(Resize::default()),
         Box::new(Reconnect::default()),
@@ -300,6 +321,147 @@ impl Tool for Marquee {
 
     fn drifts(&self) -> bool {
         self.marking.is_some()
+    }
+}
+
+/// What the host armed, put down by the next left press anywhere but on a
+/// handle.
+#[derive(Default)]
+pub struct Place {
+    placing: Option<Placing>,
+}
+
+struct Placing {
+    from: Point<f32>,
+    to: Point<f32>,
+    /// The node an edge is dragged out of, and its side facing the pointer.
+    source: Option<(String, Side)>,
+}
+
+impl Placing {
+    /// How far it was dragged, in pixels on screen.
+    fn pulled(&self, zoom: f32) -> f32 {
+        (self.to.x - self.from.x)
+            .abs()
+            .max((self.to.y - self.from.y).abs())
+            * zoom
+    }
+}
+
+impl Tool for Place {
+    fn press(&mut self, pointer: &Pointer, hand: &mut Hand) -> bool {
+        let Some(armed) = hand.editor.armed() else {
+            return false;
+        };
+        if !pointer.left() || pointer.space || matches!(pointer.hit, Hit::Handle { .. }) {
+            return false;
+        }
+        let source = match (&armed.placement, &pointer.hit) {
+            (Placement::Node(_), _) => None,
+            (Placement::Edge, Hit::Node(id))
+                if hand.editor.node_can(id, Capability::Connectable) =>
+            {
+                Some((id.clone(), Side::Right))
+            }
+            // An edge starts on a node; anywhere else the press is the
+            // canvas's as usual.
+            (Placement::Edge, _) => return false,
+        };
+        hand.editor.select(None);
+        hand.editor.select_edge(None);
+        self.placing = Some(Placing {
+            from: pointer.at,
+            to: pointer.at,
+            source,
+        });
+        true
+    }
+
+    fn drag(&mut self, pointer: &Pointer, hand: &mut Hand) {
+        let Some(placing) = &mut self.placing else {
+            return;
+        };
+        placing.to = pointer.at;
+        if let Some((from, side)) = &mut placing.source
+            && let Some(node) = hand.editor.canvas().node(from)
+        {
+            *side = node.side_facing((pointer.at.x, pointer.at.y));
+        }
+    }
+
+    fn release(&mut self, pointer: &Pointer, hand: &mut Hand) {
+        let Some(mut placing) = self.placing.take() else {
+            return;
+        };
+        let Some(armed) = hand.editor.armed().cloned() else {
+            return;
+        };
+        placing.to = pointer.at;
+        let dragged = placing.pulled(hand.editor.zoom()) >= hand.editor.options().drag_threshold;
+        match armed.placement {
+            Placement::Node(node) => {
+                let mut node = *node;
+                let at = if dragged {
+                    let (a, b) = (placing.from, placing.to);
+                    node.width = ((a.x - b.x).abs().round() as i64).max(1);
+                    node.height = ((a.y - b.y).abs().round() as i64).max(1);
+                    (a.x.min(b.x).round() as i64, a.y.min(b.y).round() as i64)
+                } else {
+                    let (x, y) = pointer.round();
+                    (x - node.width / 2, y - node.height / 2)
+                };
+                let text = node.kind == model::TEXT;
+                if let Some(added) = hand.editor.put_down(node, at)
+                    && text
+                {
+                    hand.wish = Wish::EditAdded(added);
+                }
+            }
+            Placement::Edge => {
+                let Some((from, _)) = placing.source else {
+                    return;
+                };
+                let at = pointer.round();
+                let Some(side) = hand
+                    .editor
+                    .canvas()
+                    .node(&from)
+                    .map(|node| node.side_facing((pointer.at.x, pointer.at.y)))
+                else {
+                    return;
+                };
+                if hand.editor.node_under(at, &from).is_none() {
+                    return;
+                }
+                hand.editor.connect(&from, &Handle::connect(side), at);
+            }
+        }
+        if !armed.sticky {
+            hand.editor.arm(None);
+        }
+    }
+
+    fn cancel(&mut self, _: &mut Hand) {
+        self.placing = None;
+    }
+
+    fn sketch(&self) -> Option<Sketch> {
+        let placing = self.placing.as_ref()?;
+        Some(match &placing.source {
+            Some((from, side)) => Sketch::Connector {
+                from: from.clone(),
+                side: *side,
+                to: placing.to,
+            },
+            None => Sketch::Box {
+                from: placing.from,
+                to: placing.to,
+            },
+        })
+    }
+
+    fn cursor(&self) -> Option<CursorStyle> {
+        Some(CursorStyle::Crosshair)
     }
 }
 

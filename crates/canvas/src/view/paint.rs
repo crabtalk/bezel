@@ -283,7 +283,10 @@ impl CanvasView {
     ) -> impl IntoElement + use<> {
         let (z, pan) = (self.editor.zoom(), self.editor.pan());
         let grabbing = self.holding.is_some();
-        let cursor = self.holding.and_then(|ix| self.tools[ix].cursor());
+        let cursor = self
+            .holding
+            .and_then(|ix| self.tools[ix].cursor())
+            .or_else(|| self.editor.armed().map(|_| CursorStyle::Crosshair));
         let pending = &self.editor.pending;
         // Connectors a drop would cut, and the ones it would make.
         let cut: HashSet<&str> = pending

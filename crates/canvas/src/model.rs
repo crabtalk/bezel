@@ -135,6 +135,19 @@ impl PartialEq for Node {
 }
 
 impl Node {
+    /// The side of its box that faces `at`, along whichever axis `at` lies
+    /// further out on from its centre.
+    pub fn side_facing(&self, at: (f32, f32)) -> Side {
+        let dx = at.0 - (self.x as f32 + self.width as f32 / 2.);
+        let dy = at.1 - (self.y as f32 + self.height as f32 / 2.);
+        match (dx.abs() >= dy.abs(), dx >= 0., dy >= 0.) {
+            (true, true, _) => Side::Right,
+            (true, false, _) => Side::Left,
+            (false, _, true) => Side::Bottom,
+            (false, _, false) => Side::Top,
+        }
+    }
+
     pub(crate) fn content(&self) -> impl PartialEq + '_ {
         let Self {
             id,
