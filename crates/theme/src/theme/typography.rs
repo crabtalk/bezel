@@ -4,9 +4,14 @@
 //! `NSFont.preferredFont(forTextStyle:)`; line heights 2026-09-01, through
 //! `NSLayoutManager.defaultLineHeight(for:)` on the same fonts.
 //!
-//! One ladder on every platform. An app that wants the host's own body — 9pt
-//! Segoe UI is 12px against this 13 — calls [`crate::AppExt::set_base_text_size`], and every
-//! role and every metric keyed to it moves together.
+//! iOS has its own ladder, measured on iOS 26.5, 2026-11-29, through
+//! `UIFont.preferredFont(forTextStyle:)` at the default content size (`.large`),
+//! line heights its `lineHeight` rounded to the point.
+//!
+//! The macOS ladder serves every other platform. An app that wants the host's
+//! own body — 9pt Segoe UI is 12px against this 13 — calls
+//! [`crate::AppExt::set_base_text_size`], and every role and every metric keyed
+//! to it moves together.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 
@@ -56,6 +61,20 @@ pub enum TextStyle {
 impl TextStyle {
     /// The role's measured size in points.
     pub const fn size(self) -> f32 {
+        if cfg!(target_os = "ios") {
+            return match self {
+                Self::LargeTitle => 34.0,
+                Self::Title => 28.0,
+                Self::Title2 => 22.0,
+                Self::Title3 => 20.0,
+                Self::Headline | Self::Body => 17.0,
+                Self::Callout => 16.0,
+                Self::Subheadline => 15.0,
+                Self::Footnote => 13.0,
+                Self::Caption => 12.0,
+                Self::Caption2 => 11.0,
+            };
+        }
         match self {
             Self::LargeTitle => 26.0,
             Self::Title => 22.0,
@@ -80,6 +99,20 @@ impl TextStyle {
     /// the size. Left unset, gpui leads every line at phi — 21pt on a 13pt body
     /// against the platform's 16.
     pub const fn line_height(self) -> f32 {
+        if cfg!(target_os = "ios") {
+            return match self {
+                Self::LargeTitle => 41.0,
+                Self::Title => 33.0,
+                Self::Title2 => 26.0,
+                Self::Title3 => 24.0,
+                Self::Headline | Self::Body => 20.0,
+                Self::Callout => 19.0,
+                Self::Subheadline => 18.0,
+                Self::Footnote => 16.0,
+                Self::Caption => 14.0,
+                Self::Caption2 => 13.0,
+            };
+        }
         match self {
             Self::LargeTitle => 32.0,
             Self::Title => 26.0,
@@ -97,9 +130,16 @@ impl TextStyle {
         self.line_height() * base_text_size() / Self::Body.size()
     }
 
-    /// The role's weight. Three roles share 13pt and three share 10pt, so this
-    /// is what separates them.
+    /// The role's weight. On macOS three roles share 13pt and three share
+    /// 10pt, so this is what separates them; on iOS `Headline` is `Body`'s
+    /// size, semibold.
     pub const fn weight(self) -> FontWeight {
+        if cfg!(target_os = "ios") {
+            return match self {
+                Self::Headline => FontWeight::SEMIBOLD,
+                _ => FontWeight::NORMAL,
+            };
+        }
         match self {
             Self::Headline => FontWeight::BOLD,
             Self::Caption2 => FontWeight::MEDIUM,

@@ -21,4 +21,5 @@ div()
 ```
 
 - The fraction and the gesture are the caller's. Listen for `on_drag_move::<SplitDrag>` on the container that holds both panes.
+- `ui::split::Split` is this for two panes. In a compact window (`window.horizontal_size_class()`, an iPhone in portrait) a side-by-side one shows a single pane, like a navigation stack: the first until `.compact(Pane::Second)`, and `.on_back` hears the back swipe while the second shows.
 - `min` clamps the fraction to `min..=1-min`. `SplitStyle::Ghost` takes the drag but paints nothing, for a pane that draws its own edge.

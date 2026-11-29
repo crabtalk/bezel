@@ -40,6 +40,7 @@ use std::{
     rc::Rc,
 };
 use theme::Theme;
+use ui::context_menu::SecondaryPress as _;
 use web_time::Instant;
 
 mod body;
@@ -569,7 +570,7 @@ impl Render for CanvasView {
                     this.press(event, Hit::Nothing, window, cx);
                 }),
             )
-            .on_mouse_down(MouseButton::Right, cx.listener(Self::request_context_menu))
+            .on_secondary_press(cx.listener(Self::request_context_menu))
             .when(self.editor.options().external_drops, |element| {
                 element.on_drop(cx.listener(|this, paths: &ExternalPaths, window, cx| {
                     cx.emit(CanvasEvent::FilesDropped {

@@ -120,6 +120,20 @@ fn main() {
 `Theme::of(cx)` and builds elements through the `widgets` traits. Run
 `cargo run -p hello` and read `apps/hello/src/main.rs` for the rest.
 
+On iOS, `tools/ios/run.sh hello --launch` builds the same app for the
+simulator (`rustup target add aarch64-apple-ios-sim` first), bundles it, and
+launches it in a simulator without opening Simulator.app. `--device` builds
+for a phone, signed with `$IOS_SIGN_IDENTITY`. Any app in `apps/` builds the
+same way.
+
+`apps/phone` puts bezel's iOS behaviours on one screen, and its simulator suite
+drives them with real touches through [idb](https://fbidb.io)
+(`idb_companion` and `fb-idb`):
+
+```sh
+cargo test -p phone --test simulator -- --ignored --test-threads 1
+```
+
 ## Agents
 
 The doc pages ship in the `bezel` crate under `docs/`, at the version a project

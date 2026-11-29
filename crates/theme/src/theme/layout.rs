@@ -140,10 +140,12 @@ impl Theme {
     pub const TRANSCRIPT_FADE_BAND: f32 = 24.0;
     /// Button, text field and select-trigger height. Measured 2026-09-01:
     /// `NSButton`, `NSTextField` and `NSPopUpButton` all report 24 at
-    /// `.regular` — `Body`'s 16pt line box with 4 above and below.
-    pub const BUTTON_HEIGHT: f32 = 24.0;
-    /// The same controls at `.small`.
-    pub const CONTROL_HEIGHT_SMALL: f32 = 20.0;
+    /// `.regular` — `Body`'s 16pt line box with 4 above and below. On iOS
+    /// 26.5, 2026-11-29: `UIButton` at `.medium` reports 34⅓ and a rounded
+    /// `UITextField` 34.
+    pub const BUTTON_HEIGHT: f32 = if cfg!(target_os = "ios") { 34.0 } else { 24.0 };
+    /// The same controls at `.small`; `UIButton` at `.small` on iOS.
+    pub const CONTROL_HEIGHT_SMALL: f32 = if cfg!(target_os = "ios") { 28.0 } else { 20.0 };
     /// Button, text field and select-trigger radius — the crate's most-used
     /// corner after the derived ones, and unnamed until the concentric pass
     /// separated the eight sites that *chose* 8.0 from the ones that only
@@ -208,15 +210,17 @@ impl Theme {
     }
     /// The gap between siblings. Measured on macOS 26, 2026-08-31:
     /// `NSStackView().spacing`, visual format's `-`, and
-    /// `constraint(equalToSystemSpacingAfter:multiplier: 1)` all report 8.
+    /// `constraint(equalToSystemSpacingAfter:multiplier: 1)` all report 8, and
+    /// `equalToSystemSpacingAfter` reports 8 on iOS 26.5, 2026-11-29.
     ///
     /// Carried by `ui::stack::row` and `ui::stack::column`, so a call site
     /// that wants the standard gap writes no number at all — SwiftUI's shape,
     /// where `VStack(spacing:)` takes the system's when given nothing.
     pub const SPACE: f32 = 8.0;
     /// The margin from content to its container's edge. Same measurement,
-    /// visual format's `|-`.
-    pub const CONTENT_MARGIN: f32 = 20.0;
+    /// visual format's `|-`. On iOS 26.5, 2026-11-29: a window's root view
+    /// reports 16 leading and trailing `directionalLayoutMargins`.
+    pub const CONTENT_MARGIN: f32 = if cfg!(target_os = "ios") { 16.0 } else { 20.0 };
     /// From a column's edge to the glyph of the control at the end of a row,
     /// measured to the glyph rather than the button. Mirrored at the trailing
     /// end.

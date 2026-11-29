@@ -374,6 +374,52 @@ impl WebView {
         })
     }
 
+    /// The page's whole length as a one-page PDF, at its current viewport
+    /// width, with its text kept as text. Works for a page parked or presented
+    /// at any size, once it has loaded; loading and failed pages answer an
+    /// error. macOS and Windows only.
+    pub fn pdf(&self, cx: &App) -> Task<anyhow::Result<Vec<u8>>> {
+        if self.loading || self.error.is_some() {
+            let error = self.error.clone();
+            return Task::ready(Err(anyhow::anyhow!(
+                error.unwrap_or_else(|| "page is still loading".into())
+            )));
+        }
+        let size = self.eval::<(f64, f64)>(
+            "[window.innerWidth, document.documentElement.scrollHeight]",
+            Duration::from_secs(10),
+            cx,
+        );
+        let page = self.page.clone();
+        let (answer, answered) = async_channel::bounded(1);
+        let timer = answer.clone();
+        let expired = cx.background_executor().timer(Duration::from_secs(30));
+        cx.foreground_executor()
+            .spawn(async move {
+                expired.await;
+                let _ = timer.try_send(Err("page PDF timed out".to_owned()));
+            })
+            .detach();
+        cx.foreground_executor().spawn(async move {
+            let (width, height) = size
+                .await
+                .map_err(|error| anyhow::anyhow!("measure the page: {error:?}"))?;
+            anyhow::ensure!(width > 0. && height > 0., "the page has no size");
+            page.pdf(
+                width,
+                height,
+                Box::new(move |pdf| {
+                    let _ = answer.try_send(pdf);
+                }),
+            );
+            answered
+                .recv()
+                .await
+                .unwrap_or_else(|_| Err("page closed while making its PDF".to_owned()))
+                .map_err(anyhow::Error::msg)
+        })
+    }
+
     pub fn reload(&mut self) {
         self.error = None;
         self.page.reload();

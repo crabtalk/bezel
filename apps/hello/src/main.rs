@@ -4,8 +4,8 @@
 
 use bezel::{
     gpui::{
-        App, AppContext as _, Bounds, Context, FocusHandle, Menu, MenuItem, Window, WindowBounds,
-        WindowOptions, actions, div, prelude::*, px, size,
+        App, AppContext as _, Bounds, Context, FocusHandle, Menu, MenuItem, Role, SharedString,
+        Toggled, Window, WindowBounds, WindowOptions, actions, div, prelude::*, px, size,
     },
     theme::{self, Appearance, TextStyle, Theme, Typeset, appearance::AppearanceMode},
     ui::{
@@ -37,6 +37,10 @@ fn main() {
         };
         cx.open_window(options, |window, cx| {
             theme::appearance::observe_window(window, cx).detach();
+            // For a test driving hello in a simulator: see `ui::automation::report`.
+            if std::env::var_os("BEZEL_AUTOMATION").is_some() {
+                ui::automation::report(window, cx);
+            }
             cx.new(Hello::new)
         })
         .unwrap();
@@ -92,16 +96,26 @@ impl Render for Hello {
                             cx.notify();
                         })),
                 )
-                .child(
+                .child({
+                    let clicks = SharedString::from(format!("clicked {} times", self.clicks));
                     div()
+                        .id("clicks")
+                        .role(Role::Status)
+                        .aria_label(clicks.clone())
                         .text_style(TextStyle::Body)
                         .text_color(theme.text_muted)
-                        .child(format!("clicked {} times", self.clicks)),
-                )
+                        .child(clicks)
+                })
                 .child(focus::pressable(
                     theme,
                     &self.toggle,
-                    theme.toggle(dark).id("theme").cursor_pointer(),
+                    theme
+                        .toggle(dark)
+                        .id("theme")
+                        .role(Role::Switch)
+                        .aria_label("Dark appearance")
+                        .aria_toggled(if dark { Toggled::True } else { Toggled::False })
+                        .cursor_pointer(),
                     true,
                     cx.listener(move |_, _, _, cx| flip(cx)),
                 )),

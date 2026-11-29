@@ -29,6 +29,7 @@ geist-mono = []
 geist-weights = ["geist-sans"]
 
 [dependencies]
+serde_json.workspace = true
 theme.workspace = true
 # Five categories cover every glyph the components paint — disclosure chevrons
 # and sort arrows, the check and alert marks, the search field, the square a

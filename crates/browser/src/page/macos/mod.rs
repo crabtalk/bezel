@@ -193,6 +193,40 @@ pub(super) fn open_inspector(view: &wry::WebView) {
     }
 }
 
+/// Makes a one-page PDF of the page's `width` by `height` rect from its top
+/// left, in the view's points, which are CSS pixels; WebKit lays out what
+/// lies past the visible rect for it. `done` runs on the main thread.
+pub(super) fn pdf(view: &wry::WebView, width: f64, height: f64, done: crate::page::PdfDone) {
+    use block2::RcBlock;
+    use objc2_core_foundation::{CGPoint, CGRect, CGSize};
+    use objc2_foundation::{NSData, NSError};
+    use objc2_web_kit::WKPDFConfiguration;
+
+    let Some(mtm) = objc2::MainThreadMarker::new() else {
+        done(Err("a page PDF is made on the main thread".into()));
+        return;
+    };
+    let done = Cell::new(Some(done));
+    let block = RcBlock::new(move |data: *mut NSData, error: *mut NSError| {
+        // SAFETY: WebKit hands valid data, or null with an error.
+        let pdf = match unsafe { (data.as_ref(), error.as_ref()) } {
+            (Some(data), _) => Ok(data.to_vec()),
+            (None, Some(error)) => Err(error.localizedDescription().to_string()),
+            (None, None) => Err("WebKit made no PDF".into()),
+        };
+        if let Some(done) = done.take() {
+            done(pdf);
+        }
+    });
+    // SAFETY: called on the main thread, with a configuration it owns.
+    unsafe {
+        let configuration = WKPDFConfiguration::new(mtm);
+        configuration.setRect(CGRect::new(CGPoint::ZERO, CGSize::new(width, height)));
+        view.webview()
+            .createPDFWithConfiguration_completionHandler(Some(&configuration), &block);
+    }
+}
+
 /// Takes a still of the page's visible rect, at the backing scale. `done`
 /// runs on the main thread.
 pub(super) fn capture(

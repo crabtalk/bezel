@@ -325,6 +325,8 @@ pub enum Track {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Close {
     Always,
+    /// While the pointer is over the tab; always where the platform's input
+    /// does not hover ([`theme::HOVERS`]).
     OnHover,
 }
 
@@ -509,10 +511,10 @@ pub fn close(theme: &Theme, key: impl Into<SharedString>, when: Close) -> Statef
                 .text_color(theme.text_muted),
         );
     match when {
-        Close::Always => button,
-        Close::OnHover => button
+        Close::OnHover if theme::HOVERS => button
             .invisible()
             .group_hover(group_of(&key), |el| el.visible()),
+        Close::Always | Close::OnHover => button,
     }
 }
 

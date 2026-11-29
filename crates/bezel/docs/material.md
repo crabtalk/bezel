@@ -27,7 +27,7 @@ surface::of("preview", SurfaceStyle::Glass(Glass::Clear), move |_, _, _| {
 - Give each surface an element id that is stable across frames and unique in the window. Two native materials with one id drop the whole frame, and the error reaches only the `log`. Build its content inside the callback, using the supplied theme for foreground colors.
 - Open the window with `window_background: theme.window_background_appearance()` and `window_background_blur: theme.window_blur.into()`, and keep `theme::appearance::observe_window` on it: the background follows `Brand::vibrancy`, and is put back after every theme change.
 - Round the styled content; the surface takes its corner radius and clears its background.
-- macOS uses Liquid Glass on macOS 26 and native popover materials on older systems. Each foreground lives in its material's content view. System appearance and accessibility settings control native effects.
+- macOS and iOS use Liquid Glass from version 26; before it, macOS uses its popover material and iOS the system blur. Each foreground lives in its material's content view. System appearance and accessibility settings control native effects.
 - A window without native materials — other platforms, and a headless run on macOS — draws the renderer's glass and its shadow where `theme::LENSED` and `glass` are on, and an opaque fill otherwise. `Surface::optics` tunes the renderer's glass.
 - `surface::group` groups related glass surfaces without merging their shapes. `surface::layered` gives a GPU overlay a separate draw order.
 - On macOS the glass casts the platform's own shadow, which no setting turns off. A native surface is clipped to the content mask in force where it paints, so an ancestor that clips cuts its shadow at that edge.

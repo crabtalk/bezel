@@ -241,15 +241,15 @@ impl TextField {
         self.select_span(span.start, span.end, cx);
     }
 
-    /// A right press: the caret to it unless it lands in the selection, and
-    /// the menu at it.
-    pub(super) fn on_right_mouse_down(
+    /// A secondary press: the caret to it unless it lands in the selection,
+    /// and the menu at it.
+    pub(super) fn on_secondary_press(
         &mut self,
-        event: &MouseDownEvent,
+        position: &Point<Pixels>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        let offset = self.index_for_mouse_position(event.position, self.line_height());
+        let offset = self.index_for_mouse_position(*position, self.line_height());
         let range = &self.selected_range;
         if range.is_empty() || offset < range.start || offset > range.end {
             self.move_to(offset, cx);
@@ -265,7 +265,7 @@ impl TextField {
         );
         self.menu.open(
             (),
-            crate::context_menu::Place::At(event.position),
+            crate::context_menu::Place::At(*position),
             items,
             |this, path, window, cx| match crate::menu::Edit::at(path) {
                 Some(crate::menu::Edit::Cut) => this.cut(&Cut, window, cx),

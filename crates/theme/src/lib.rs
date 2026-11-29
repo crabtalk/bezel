@@ -48,7 +48,7 @@ mod theme;
 
 pub use brand::{BASE_COLORS, Brand, Ink, SelectionMaterial, TextInk, Tint, Vibrancy};
 
-pub use platform::{LENSED, behind_window_blending};
+pub use platform::{HOVERS, LENSED, behind_window_blending};
 
 pub use selection::Selection;
 

@@ -407,20 +407,19 @@ impl Render for Gallery {
             .on_action(cx.listener(Self::reset_frame_overlay_stats))
             .on_action(cx.listener(Self::toggle_full_screen))
             .on_action(cx.listener(Self::close_overlay))
-            .on_mouse_down(
-                gpui::MouseButton::Right,
-                cx.listener(|view, event: &gpui::MouseDownEvent, window, cx| {
+            .on_secondary_press(cx.listener(
+                |view, position: &gpui::Point<gpui::Pixels>, window, cx| {
                     let items = ["Cut", "Copy", "Paste"].map(Item::action).to_vec();
                     view.context_menu.open(
                         Demo::Pointer,
-                        Place::At(event.position),
+                        Place::At(*position),
                         items,
                         |_, _, _, _| {},
                         window,
                         cx,
                     );
-                }),
-            )
+                },
+            ))
             .size_full()
             .bg(theme.window_bg())
             .font_family(theme.font_sans.clone())

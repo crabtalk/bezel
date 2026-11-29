@@ -603,6 +603,58 @@ impl Page {
     ) {
         unreachable!("composited pages use scene paint");
     }
+    /// A one-page PDF `width` by `height` CSS pixels, through WebView2's
+    /// printing, which takes inches at 96 CSS pixels to the inch.
+    pub(crate) fn pdf(&self, width: f64, height: f64, done: crate::page::PdfDone) {
+        let hosted = self.platform.hosted.borrow();
+        let Some(hosted) = hosted.as_ref() else {
+            done(Err("page has not rendered".into()));
+            return;
+        };
+        let done = Rc::new(Cell::new(Some(done)));
+        let fail = done.clone();
+        let printed = (|| -> Result<()> {
+            let web: webview::ICoreWebView2_16 = hosted.web.cast()?;
+            let environment: webview::ICoreWebView2Environment6 = unsafe {
+                hosted
+                    .web
+                    .cast::<webview::ICoreWebView2_2>()?
+                    .Environment()?
+            }
+            .cast()?;
+            let settings = unsafe { environment.CreatePrintSettings()? };
+            unsafe {
+                settings.SetPageWidth(width / 96.)?;
+                settings.SetPageHeight(height / 96.)?;
+                settings.SetMarginTop(0.)?;
+                settings.SetMarginBottom(0.)?;
+                settings.SetMarginLeft(0.)?;
+                settings.SetMarginRight(0.)?;
+                settings.SetShouldPrintBackgrounds(true)?;
+                settings.SetShouldPrintHeaderAndFooter(false)?;
+            }
+            let handler = callbacks::PrintToPdfStreamCompletedHandler::create(Box::new(
+                move |status, stream| {
+                    let pdf = status
+                        .map_err(|error| error.to_string())
+                        .and_then(|()| stream.ok_or_else(|| "WebView2 made no PDF".to_owned()))
+                        .and_then(|stream| read_stream(&stream).map_err(|error| error.to_string()));
+                    if let Some(done) = done.take() {
+                        done(pdf);
+                    }
+                    Ok(())
+                },
+            ));
+            unsafe { web.PrintToPdfStream(&settings, &handler)? };
+            Ok(())
+        })();
+        if let Err(error) = printed
+            && let Some(done) = fail.take()
+        {
+            done(Err(format!("{error:#}")));
+        }
+    }
+
     pub(crate) fn snapshot(&self, done: crate::page::SnapshotDone) {
         let hosted = self.platform.hosted.borrow();
         if let Some(capture) = hosted.as_ref().and_then(|hosted| hosted.capture.as_ref()) {
@@ -800,4 +852,26 @@ pub(super) fn store_usage(
     done: impl FnOnce(Option<crate::Usage>) + Send + 'static,
 ) {
     done(None);
+}
+
+/// Everything left in `stream`, from where it stands.
+fn read_stream(stream: &windows::Win32::System::Com::IStream) -> Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    let mut chunk = [0u8; 64 * 1024];
+    loop {
+        let mut read = 0u32;
+        unsafe {
+            stream
+                .Read(
+                    chunk.as_mut_ptr().cast(),
+                    chunk.len() as u32,
+                    Some(&mut read),
+                )
+                .ok()?;
+        }
+        if read == 0 {
+            return Ok(bytes);
+        }
+        bytes.extend_from_slice(&chunk[..read as usize]);
+    }
 }

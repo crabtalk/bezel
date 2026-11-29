@@ -20,7 +20,10 @@
 //! already-laid-out elements to re-run their paint with the new palette.
 
 use crate::{Appearance, Theme};
-use gpui::{App, Decorations, Global, Subscription, Window, WindowBackgroundAppearance, WindowId};
+use gpui::{
+    App, Decorations, Global, Subscription, Window, WindowAppearance, WindowBackgroundAppearance,
+    WindowId,
+};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
 
@@ -77,7 +80,7 @@ pub fn init(mode: AppearanceMode, cx: &mut App) {
     let system = Appearance::from_window(cx.window_appearance());
     tracing::debug!(?mode, ?system, "appearance: initial");
     cx.set_global(AppearanceState { mode, system });
-    sync_ns_appearance(mode);
+    pin(mode, cx);
     Theme::install(resolve(mode, system), cx);
 }
 
@@ -100,14 +103,14 @@ pub(crate) fn set_mode(mode: AppearanceMode, cx: &mut App) {
     }
     state.mode = mode;
     // Coming back to `System`, ask the OS what it actually is before resolving.
-    // A pinned mode holds an `NSAppearance` over the app, and everything the
-    // platform reports while one is up is that override read back — so
-    // [`sync`] has been declining to record it and `system` is as stale as the
-    // moment the mode was pinned. Clearing it here is what makes the read
-    // honest; `apply` sets the same (cleared) override again a line later,
-    // which keeps `sync_ns_appearance` the one place that owns it.
+    // A pinned mode holds the platform's appearance over the app, and
+    // everything the platform reports while one is up is that override read
+    // back — so [`sync`] has been declining to record it and `system` is as
+    // stale as the moment the mode was pinned. Clearing it here is what makes
+    // the read honest; `apply` clears it again a line later, which keeps
+    // [`pin`] the one place that owns it.
     if mode == AppearanceMode::System {
-        sync_ns_appearance(mode);
+        pin(mode, cx);
         let system = Appearance::from_window(cx.window_appearance());
         cx.global_mut::<AppearanceState>().system = system;
     }
@@ -137,8 +140,8 @@ pub fn observe_window(window: &mut Window, cx: &mut App) -> Subscription {
 
 /// Whether what a window reports is the OS's own answer.
 ///
-/// A pinned mode holds an `NSAppearance` over the app — see
-/// [`sync_ns_appearance`] — and from then on every window reports that
+/// A pinned mode holds the platform's appearance over the app — see [`pin`] —
+/// and from then on every window reports that
 /// override back. Only under `System` is there none in the way.
 pub fn reports_the_os(mode: AppearanceMode) -> bool {
     matches!(mode, AppearanceMode::System)
@@ -172,7 +175,7 @@ pub fn apply(cx: &mut App) {
     let Some(state) = cx.try_global::<AppearanceState>() else {
         return;
     };
-    sync_ns_appearance(state.mode);
+    pin(state.mode, cx);
     let wanted = resolve(state.mode, state.system);
     let changed = !cx
         .try_global::<Theme>()
@@ -192,42 +195,17 @@ pub fn apply(cx: &mut App) {
     reapply_window_background(cx);
 }
 
-/// Tell AppKit which appearance the app's windows use, so the chrome *it*
-/// draws — the traffic lights above all — matches the palette *we* paint.
-/// gpui never sets `NSAppearance`, so before this a pinned in-app theme left
-/// the window chrome following the OS setting: a light window rendered
-/// dark-appearance inactive traffic lights when the system was dark (user
-/// report). Pinned modes name the appearance explicitly; `System` clears the
-/// override (`setAppearance: nil`) so AppKit follows the OS again — resolving
-/// to a name there too would freeze the chrome across OS sunset switches
-/// until our own notification round-trip repainted it.
-#[cfg(target_os = "macos")]
-fn sync_ns_appearance(mode: AppearanceMode) {
-    use objc::{class, msg_send, runtime::Object, sel, sel_impl};
-    // NSAppearanceName constants are NSStrings whose value equals the
-    // constant's own name (AppKit documents them as stable identifiers), so
-    // building them from literals avoids linking the extern statics.
-    let name = match mode {
+/// Holds every window's platform appearance to a pinned mode, or lets it
+/// follow the system under `System`, so what the platform draws around and
+/// behind our paint (window chrome, materials, the status bar) matches the
+/// palette we paint.
+fn pin(mode: AppearanceMode, cx: &App) {
+    cx.set_window_appearance(match mode {
         AppearanceMode::System => None,
-        AppearanceMode::Light => Some(c"NSAppearanceNameAqua"),
-        AppearanceMode::Dark => Some(c"NSAppearanceNameDarkAqua"),
-    };
-    unsafe {
-        let appearance: *mut Object = match name {
-            None => std::ptr::null_mut(),
-            Some(name) => {
-                let name: *mut Object =
-                    msg_send![class!(NSString), stringWithUTF8String: name.as_ptr()];
-                msg_send![class!(NSAppearance), appearanceNamed: name]
-            }
-        };
-        let app: *mut Object = msg_send![class!(NSApplication), sharedApplication];
-        let _: () = msg_send![app, setAppearance: appearance];
-    }
+        AppearanceMode::Light => Some(WindowAppearance::Light),
+        AppearanceMode::Dark => Some(WindowAppearance::Dark),
+    });
 }
-
-#[cfg(not(target_os = "macos"))]
-fn sync_ns_appearance(_mode: AppearanceMode) {}
 
 /// Windows that keep the background they opened with. See [`keep_background`].
 #[derive(Default)]
