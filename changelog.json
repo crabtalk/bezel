@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.2.35",
+    "date": "2026-11-30",
+    "summary": "A fence scrolls sideways under a selection held past its side, a tab's close button sits at the platform's edge, and a bookmark's cover keeps its image's shape.",
+    "new": [
+      "`Label::with_close` takes a tab's `×`, built by `tabs::close` with the tab's own `key`, and pins it to the tab's leading edge on macOS and iOS and its trailing edge elsewhere, with the same room kept at the other edge so the label stays centred.",
+      "`BlockLayouts::scroll_fence` scrolls the fence a pointer is level with and past the side of, at a rate set by how far past it is."
+    ],
+    "changed": [
+      "A selection dragged past a fence's left or right side scrolls the fence toward the pointer and goes on over what scrolls in, in `render::selectable` and in the editor, until the fence reaches its end or the drag lets go.",
+      "A tab's `×` goes in through `Label::with_close` rather than as a child of `tabs::tab`."
+    ],
+    "fixed": [
+      "A bookmark's cover is the card's width at its image's own ratio, cropped about its centre past its tallest, rather than a fixed height; the Open Graph 1200×630 shape holds its place until the image is in. The mark that stands in for a missing cover is centred."
+    ]
+  },
+  {
     "version": "0.2.34",
     "date": "2026-11-29",
     "summary": "Whiteboard building blocks for the canvas: tools a host arms to put notes, shapes, frames and arrows down at the next press, and outlines and end marks read and set on the selection.",

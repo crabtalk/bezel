@@ -6,10 +6,11 @@
 use crate::{BlockLayouts, Cursor, Doc, Editing, Selection};
 use gpui::{
     AnyElement, Context, CursorStyle, DispatchPhase, ElementId, MouseButton, MouseDownEvent,
-    MouseMoveEvent, Window, canvas, div, prelude::*,
+    MouseMoveEvent, SharedString, Window, canvas, div, prelude::*,
 };
 use std::rc::Rc;
 use ui::input::Granularity;
+use web_time::Instant;
 
 /// What the pointer did over the text.
 pub enum Pointer {
@@ -84,13 +85,14 @@ pub fn render_with<V: 'static>(
     on_pointer: impl Fn(&mut V, Pointer, &mut Context<V>) + 'static,
 ) -> AnyElement {
     let on_pointer = Rc::new(on_pointer);
-    let (down, moved, up, off) = (
+    let (down, moved, held, up, off) = (
+        on_pointer.clone(),
         on_pointer.clone(),
         on_pointer.clone(),
         on_pointer.clone(),
         on_pointer,
     );
-    let (at_down, at_move) = (layouts.clone(), layouts.clone());
+    let (at_down, at_move, at_held) = (layouts.clone(), layouts.clone(), layouts.clone());
     div()
         .id(id)
         .cursor(CursorStyle::IBeam)
@@ -103,31 +105,6 @@ pub fn render_with<V: 'static>(
                 }
             }),
         )
-        // Registered in the paint phase, from a canvas that occupies nothing:
-        // a window listener is the only one that hears a move the hitbox does
-        // not cover, and `Window::on_mouse_event` may only be called there.
-        .children(dragging.then(|| {
-            let view = cx.entity();
-            canvas(
-                |_, _, _| (),
-                move |_, _, window, _| {
-                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-                        if phase != DispatchPhase::Bubble
-                            || event.pressed_button != Some(MouseButton::Left)
-                        {
-                            return;
-                        }
-                        if let Some((cursor, _)) = at_move.hit(event.position) {
-                            view.update(cx, |view, cx| {
-                                moved(view, Pointer::Move(cursor), cx);
-                            });
-                        }
-                    });
-                },
-            )
-            .absolute()
-            .size_0()
-        }))
         .on_mouse_up(
             MouseButton::Left,
             cx.listener(move |view, _, _, cx| up(view, Pointer::Up, cx)),
@@ -150,6 +127,54 @@ pub fn render_with<V: 'static>(
             window,
             cx,
         ))
+        // Registered in the paint phase, from a canvas that occupies nothing:
+        // a window listener is the only one that hears a move the hitbox does
+        // not cover, and `Window::on_mouse_event` may only be called there.
+        // After the text, so the rows it hits against are this frame's.
+        .children(dragging.then(|| {
+            let view = cx.entity();
+            // Dropped with the drag, so the next one starts its clock afresh.
+            let last =
+                window.use_keyed_state(SharedString::from("md-select-fence-scroll"), cx, |_, _| {
+                    None::<Instant>
+                });
+            canvas(
+                |_, _, _| (),
+                move |_, _, window, cx| {
+                    let (held, at_held, view_held) = (held.clone(), at_held.clone(), view.clone());
+                    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
+                        if phase != DispatchPhase::Bubble
+                            || event.pressed_button != Some(MouseButton::Left)
+                        {
+                            return;
+                        }
+                        if let Some((cursor, _)) = at_move.hit(event.position) {
+                            view.update(cx, |view, cx| {
+                                moved(view, Pointer::Move(cursor), cx);
+                            });
+                        }
+                    });
+                    // A selection held past a fence's side scrolls the fence,
+                    // and follows the pointer over what scrolled under it.
+                    let pointer = window.mouse_position();
+                    let now = cx.background_executor().now();
+                    let since = last.read(cx).map(|then| now - then);
+                    if !at_held.scroll_fence(pointer, since) {
+                        last.update(cx, |last, _| *last = None);
+                        return;
+                    }
+                    if let Some((cursor, _)) = at_held.hit(pointer) {
+                        view_held.update(cx, |view, cx| {
+                            held(view, Pointer::Move(cursor), cx);
+                        });
+                    }
+                    last.update(cx, |last, _| *last = Some(now));
+                    window.request_animation_frame();
+                },
+            )
+            .absolute()
+            .size_0()
+        }))
         .into_any_element()
 }
 

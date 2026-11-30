@@ -22,12 +22,10 @@
 //!         true => tabs::State::Focused,
 //!         false => tabs::State::Resting,
 //!     };
-//!     tabs::tab(&theme, key.clone(), self.label(id), state)
+//!     let close = tabs::close(&theme, key.clone(), tabs::Close::OnHover)
+//!         .on_click(cx.listener(move |view, _, _, cx| view.close(id, cx)));
+//!     tabs::tab(&theme, key, self.label(id).with_close(close), state)
 //!         .on_click(cx.listener(move |view, _, _, cx| view.show(id, cx)))
-//!         .child(
-//!             tabs::close(&theme, key, tabs::Close::OnHover)
-//!                 .on_click(cx.listener(move |view, _, _, cx| view.close(id, cx))),
-//!         )
 //! }))
 //! ```
 
@@ -232,6 +230,7 @@ pub struct Label {
     lead: Option<Lead>,
     badge: Option<SharedString>,
     mark: Option<Icon>,
+    close: Option<AnyElement>,
 }
 
 /// What stands before a tab's text.
@@ -277,6 +276,15 @@ impl Label {
     /// [`Icon::solid`] fills one.
     pub fn mark(mut self, mark: impl Into<Icon>) -> Self {
         self.mark = Some(mark.into());
+        self
+    }
+
+    /// The tab's `×`, from [`close`] built with the tab's own `key`. Pinned to
+    /// the tab's leading edge on macOS and iOS and its trailing edge
+    /// elsewhere, with the same room kept at the other edge so the label
+    /// stays centred and never runs under it.
+    pub fn with_close(mut self, close: impl IntoElement) -> Self {
+        self.close = Some(close.into_any_element());
         self
     }
 }
@@ -387,6 +395,11 @@ pub const MARK_SIZE: f32 = 10.0;
 const GAP: f32 = 2.0;
 /// Inset at a tab's ends, and the gap between what it holds.
 pub const TAB_PAD: f32 = 8.0;
+/// The box a [`close`] button stands in: its glyph and its padding.
+const CLOSE_SIZE: f32 = 15.0;
+/// Whether a tab's `×` sits at its leading edge. Terminal's tabs on macOS 26
+/// put it there, measured 2026-11-30.
+const CLOSE_LEADS: bool = cfg!(any(target_os = "macos", target_os = "ios"));
 /// The box a tab's icon, or what stands in its place, is laid in.
 const ICON_SIZE: f32 = 14.0;
 
@@ -403,8 +416,8 @@ pub fn bar(id: impl Into<ElementId>) -> TabBar {
     TabBar::new(id.into())
 }
 
-/// One tab, up to the `×`: pass the same `key` to [`close`] and chain the
-/// result on as a child.
+/// One tab. Its `×` goes in through [`Label::with_close`], built by [`close`]
+/// with the same `key`.
 ///
 /// `key` names both the element and the hover group [`Close::OnHover`] reads,
 /// so the two are derived from one string rather than written twice.
@@ -417,6 +430,7 @@ pub fn tab(theme: &Theme, key: impl Into<SharedString>, label: Label, state: Sta
     let group = group_of(&key);
     let tint = state.tint(theme);
     let wash = theme.element_hover;
+    let reserve = label.close.is_some().then_some(TAB_PAD + CLOSE_SIZE + 6.0);
     chip(theme, state)
         .id(ElementId::from(SharedString::from(format!("tab-{key}"))))
         .role(gpui::Role::Tab)
@@ -461,6 +475,20 @@ pub fn tab(theme: &Theme, key: impl Into<SharedString>, label: Label, state: Sta
                 .text_style(TextStyle::Caption)
                 .text_color(theme.text_faint)
                 .child(badge)
+        }))
+        .when_some(reserve, |el, reserve| el.relative().px(px(reserve)))
+        .children(label.close.map(|close| {
+            div()
+                .absolute()
+                .top_0()
+                .bottom_0()
+                .map(|edge| match CLOSE_LEADS {
+                    true => edge.left(px(TAB_PAD)),
+                    false => edge.right(px(TAB_PAD)),
+                })
+                .flex()
+                .items_center()
+                .child(close)
         }))
 }
 

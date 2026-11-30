@@ -350,7 +350,7 @@ pub fn render_source(source: &SourceText, editing: Editing, cx: &mut App) -> Any
         return div()
             .flex()
             .flex_col()
-            .child(code_body(0, underlay, over, lines, &typography, true))
+            .child(code_body(0, underlay, over, lines, &typography, None))
             .into_any_element();
     };
 

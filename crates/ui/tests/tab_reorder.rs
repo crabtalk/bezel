@@ -17,22 +17,25 @@ impl Render for Host {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let theme = Theme::of(cx);
         let children = self.strip.tabs().iter().map(|&id| {
-            let tab = tabs::tab(theme, id, tabs::Label::new(id), tabs::State::Resting)
-                .debug_selector(move || format!("tab-{id}"))
-                .w(px(match id {
-                    "b" => 140.0,
-                    _ => 80.0,
-                }))
-                .on_click(cx.listener(|host, _, _, _| host.clicks += 1))
-                .child(
-                    tabs::close(theme, id, tabs::Close::Always)
-                        .debug_selector(move || format!("tab-close-{id}"))
-                        .on_click(cx.listener(move |host, _, _, cx| {
-                            cx.stop_propagation();
-                            host.strip.close(&id);
-                            cx.notify();
-                        })),
-                );
+            let close = tabs::close(theme, id, tabs::Close::Always)
+                .debug_selector(move || format!("tab-close-{id}"))
+                .on_click(cx.listener(move |host, _, _, cx| {
+                    cx.stop_propagation();
+                    host.strip.close(&id);
+                    cx.notify();
+                }));
+            let tab = tabs::tab(
+                theme,
+                id,
+                tabs::Label::new(id).with_close(close),
+                tabs::State::Resting,
+            )
+            .debug_selector(move || format!("tab-{id}"))
+            .w(px(match id {
+                "b" => 140.0,
+                _ => 80.0,
+            }))
+            .on_click(cx.listener(|host, _, _, _| host.clicks += 1));
             (id, tab)
         });
         div().size_full().child(
@@ -68,6 +71,9 @@ fn open(cx: &mut TestAppContext) -> (Entity<Host>, VisualTestContext) {
     (host, cx)
 }
 
+/// Where a drag takes hold of tab `a`, clear of its `×` on either edge.
+const GRAB: Pixels = px(40.);
+
 fn down(at: Point<Pixels>, cx: &mut VisualTestContext) {
     cx.simulate_mouse_move(at, None, Modifiers::default());
     cx.simulate_mouse_down(at, MouseButton::Left, Modifiers::default());
@@ -86,7 +92,7 @@ fn up(at: Point<Pixels>, cx: &mut VisualTestContext) {
 #[gpui::test]
 fn reorder_is_live_and_the_carried_tab_stays_under_the_pointer(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
-    let start = cx.debug_bounds("tab-a").unwrap().origin + point(px(10.), px(10.));
+    let start = cx.debug_bounds("tab-a").unwrap().origin + point(GRAB, px(10.));
     down(start, &mut cx);
     let at = start + point(px(160.), px(0.));
     travel(at, &mut cx);
@@ -96,7 +102,7 @@ fn reorder_is_live_and_the_carried_tab_stays_under_the_pointer(cx: &mut TestAppC
         assert!(host.read(cx).moves.is_empty());
         assert!(cx.has_active_drag(), "the gesture is gpui's drag");
     });
-    assert_eq!(cx.debug_bounds("tab-a").unwrap().left(), at.x - px(10.));
+    assert_eq!(cx.debug_bounds("tab-a").unwrap().left(), at.x - GRAB);
     up(at, &mut cx);
     cx.update(|_, cx| {
         assert_eq!(host.read(cx).clicks, 0);
@@ -140,8 +146,8 @@ fn a_click_and_subthreshold_motion_still_activate(cx: &mut TestAppContext) {
 #[gpui::test]
 fn outside_release_reports_the_tab_and_ends_the_gesture(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
-    down(point(px(10.), px(10.)), &mut cx);
-    let at = point(px(170.), px(100.));
+    down(point(GRAB, px(10.)), &mut cx);
+    let at = point(px(170.) + GRAB - px(10.), px(100.));
     travel(at, &mut cx);
     up(at, &mut cx);
     cx.simulate_mouse_move(point(px(280.), px(10.)), None, Modifiers::default());
@@ -186,8 +192,8 @@ fn removing_the_carried_tab_cancels_the_gesture(cx: &mut TestAppContext) {
 fn neighbours_slide_and_the_released_tab_settles(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
     let before = cx.debug_bounds("tab-b").unwrap().left();
-    down(point(px(10.), px(10.)), &mut cx);
-    travel(point(px(170.), px(10.)), &mut cx);
+    down(point(GRAB, px(10.)), &mut cx);
+    travel(point(px(160.) + GRAB, px(10.)), &mut cx);
     assert_eq!(cx.debug_bounds("tab-b").unwrap().left(), before);
     cx.executor()
         .advance_clock(std::time::Duration::from_secs(1));
@@ -195,7 +201,7 @@ fn neighbours_slide_and_the_released_tab_settles(cx: &mut TestAppContext) {
     cx.run_until_parked();
     assert_eq!(cx.debug_bounds("tab-b").unwrap().left(), px(0.));
     assert_eq!(cx.debug_bounds("tab-a").unwrap().left(), px(160.));
-    up(point(px(170.), px(10.)), &mut cx);
+    up(point(px(160.) + GRAB, px(10.)), &mut cx);
     cx.executor()
         .advance_clock(std::time::Duration::from_secs(1));
     cx.update(|window, _| window.refresh());
