@@ -972,6 +972,7 @@ dependencies = [
  "rustybuzz",
  "serde_json",
  "usvg",
+ "web-time",
 ]
 
 [[package]]

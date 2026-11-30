@@ -8,8 +8,9 @@ use gpui::{
     AnyElement, Context, CursorStyle, DispatchPhase, ElementId, MouseButton, MouseDownEvent,
     MouseMoveEvent, SharedString, Window, canvas, div, prelude::*,
 };
-use std::{rc::Rc, time::Instant};
+use std::rc::Rc;
 use ui::input::Granularity;
+use web_time::Instant;
 
 /// What the pointer did over the text.
 pub enum Pointer {
