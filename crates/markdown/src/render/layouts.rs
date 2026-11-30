@@ -1,6 +1,14 @@
 //! Hit-testing and caret geometry over the rows a frame painted.
 
 use super::*;
+use std::time::Duration;
+
+/// How fast a fence scrolls sideways under a selection held past its side: half
+/// the distance past the edge every 16ms, and no more than 48px in that time.
+const FENCE_SCROLL_TICK: Duration = Duration::from_millis(16);
+const FENCE_SCROLL_MAX: f32 = 48.0;
+/// The most time one step may travel for, however late it ran.
+const FENCE_SCROLL_LATE: Duration = Duration::from_millis(50);
 
 /// Where each block's text landed, recorded as it painted.
 ///
@@ -25,6 +33,8 @@ pub(super) struct Frames {
     /// full column and carries the caption, and a resize handle belongs on the
     /// edge of the picture itself.
     pictures: Vec<(usize, Bounds<Pixels>)>,
+    /// A fence that scrolls sideways, and its scroller.
+    fences: Vec<(usize, gpui::ScrollHandle)>,
     /// A painted block that can be resized: a painted fence, or a card
     /// [`crate::Form::Embed`] spells.
     painted: Vec<(usize, Bounds<Pixels>)>,
@@ -140,6 +150,43 @@ impl BlockLayouts {
                 f32::from(above.min(below)) as i64
             })
             .and_then(|row| cursor_in_row(&frames, row, point.x))
+    }
+
+    /// Scroll the fence a selection drag is held beside, when `pointer` is
+    /// level with it and past its left or right edge, for the time `since` the
+    /// last step. `None` is a drag's first step. Answers whether it moved; a
+    /// fence already at its end in that direction does not.
+    pub fn scroll_fence(&self, pointer: Point<Pixels>, since: Option<Duration>) -> bool {
+        let frames = self.0.borrow();
+        let Some(scroll) = frames
+            .fences
+            .iter()
+            .map(|(_, scroll)| scroll)
+            .find(|scroll| {
+                let bounds = scroll.bounds();
+                bounds.top() <= pointer.y && pointer.y < bounds.bottom()
+            })
+        else {
+            return false;
+        };
+        let bounds = scroll.bounds();
+        let past = if pointer.x < bounds.left() {
+            pointer.x - bounds.left()
+        } else if pointer.x > bounds.right() {
+            pointer.x - bounds.right()
+        } else {
+            return false;
+        };
+        let elapsed = since.map_or(FENCE_SCROLL_TICK, |since| since.min(FENCE_SCROLL_LATE));
+        let ticks = elapsed.as_secs_f32() / FENCE_SCROLL_TICK.as_secs_f32();
+        let step = (f32::from(past) / 2.0).clamp(-FENCE_SCROLL_MAX, FENCE_SCROLL_MAX) * ticks;
+        let offset = scroll.offset();
+        let x = (offset.x - px(step)).clamp(-scroll.max_offset().x, px(0.0));
+        if x == offset.x {
+            return false;
+        }
+        scroll.set_offset(point(x, offset.y));
+        true
     }
 
     /// Where a position painted last frame, on the row `affinity` names at a
@@ -441,6 +488,10 @@ impl BlockLayouts {
         self.0.borrow_mut().languages.push((ix, bounds));
     }
 
+    pub(super) fn record_fence(&self, ix: usize, scroll: gpui::ScrollHandle) {
+        self.0.borrow_mut().fences.push((ix, scroll));
+    }
+
     pub(super) fn record_picture(&self, ix: usize, bounds: Bounds<Pixels>) {
         self.0.borrow_mut().pictures.push((ix, bounds));
     }
@@ -537,6 +588,7 @@ impl BlockLayouts {
         frames.rows.clear();
         frames.blocks.clear();
         frames.languages.clear();
+        frames.fences.clear();
         frames.pictures.clear();
         frames.painted.clear();
         frames.checkboxes.clear();

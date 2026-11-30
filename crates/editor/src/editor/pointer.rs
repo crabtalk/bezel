@@ -82,7 +82,7 @@ impl Editor {
     /// host's box while a selection or a lifted block is held past its edge.
     pub(super) fn drag_to(&mut self, position: gpui::Point<gpui::Pixels>, cx: &mut Context<Self>) {
         self.drag_at = Some(position);
-        if self.edge_scroll.is_none() && self.edge_step() != 0.0 {
+        if self.edge_scroll.is_none() && (self.edge_step() != 0.0 || self.fence_step()) {
             self.edge_scroll = Some(cx.spawn(async move |this, cx| {
                 loop {
                     cx.background_executor().timer(EDGE_SCROLL_TICK).await;
@@ -116,20 +116,32 @@ impl Editor {
         (past / 2.0).clamp(-EDGE_SCROLL_MAX, EDGE_SCROLL_MAX)
     }
 
+    /// Scroll the fence a selection is held beside by one step, when the
+    /// pointer is past its left or right edge. Answers whether it moved.
+    fn fence_step(&self) -> bool {
+        match (&self.dragging, self.drag_at) {
+            (Some(_), Some(at)) => self.layouts.scroll_fence(at, Some(EDGE_SCROLL_TICK)),
+            _ => false,
+        }
+    }
+
     /// Scroll by one step and follow the held pointer over what scrolled under
     /// it. Answers whether the drag is still past an edge.
     fn edge_scroll_tick(&mut self, cx: &mut Context<Self>) -> bool {
         let step = self.edge_step();
-        let (Some(scroll), Some(at)) = (self.scroll.clone(), self.drag_at) else {
+        let sideways = self.fence_step();
+        let Some(at) = self.drag_at else {
             return false;
         };
-        if step == 0.0 {
+        if step == 0.0 && !sideways {
             self.edge_scroll = None;
             return false;
         }
-        let offset = scroll.offset();
-        let y = (offset.y - gpui::px(step)).clamp(-scroll.max_offset().y, gpui::px(0.0));
-        scroll.set_offset(gpui::point(offset.x, y));
+        if let Some(scroll) = self.scroll.clone().filter(|_| step != 0.0) {
+            let offset = scroll.offset();
+            let y = (offset.y - gpui::px(step)).clamp(-scroll.max_offset().y, gpui::px(0.0));
+            scroll.set_offset(gpui::point(offset.x, y));
+        }
         self.follow(at, cx);
         cx.notify();
         true

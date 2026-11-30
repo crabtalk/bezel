@@ -304,14 +304,22 @@ pub(super) fn code_block(
 ) -> AnyElement {
     let ix = overlay.block;
     let (underlay, over, lines) = code_lines(language, code, overlay, typography, theme, cx);
-    let body = code_body(
-        ix,
-        underlay,
-        over,
-        lines,
-        typography,
-        cx.markdown_layout().wrap_code,
-    );
+    let wrap = cx.markdown_layout().wrap_code;
+    let scroll = (!wrap).then(|| {
+        let scroll = window
+            .use_keyed_state(
+                SharedString::from(format!("md-code-scroller-{ix}")),
+                cx,
+                |_, _| gpui::ScrollHandle::new(),
+            )
+            .read(cx)
+            .clone();
+        if let Some(layouts) = overlay.layouts {
+            layouts.record_fence(ix, scroll.clone());
+        }
+        scroll
+    });
+    let body = code_body(ix, underlay, over, lines, typography, scroll.as_ref());
 
     fence_panel(theme)
         // The band is unconditional: it is where the copy button already floats,
@@ -351,14 +359,15 @@ pub(super) fn code_block(
         .into_any_element()
 }
 
-/// The lines of a fence, wrapped to the block or scrolling sideways under it.
+/// The lines of a fence: wrapped to the block, or scrolling sideways under
+/// `scroll`.
 pub(super) fn code_body(
     ix: usize,
     underlay: AnyElement,
     over: AnyElement,
     lines: Vec<AnyElement>,
     typography: &Typography,
-    wrap: bool,
+    scroll: Option<&gpui::ScrollHandle>,
 ) -> AnyElement {
     let column = div()
         .flex()
@@ -372,28 +381,28 @@ pub(super) fn code_body(
         .text_size(px(typography.code.size()))
         .line_height(px(typography.code.line_height()))
         .child(underlay);
-    if wrap {
+    let Some(scroll) = scroll else {
         // The column is the block's width here rather than its widest line's,
         // which is what gives the text something to wrap against.
-        body.child(column.w_full()).child(over).into_any_element()
-    } else {
-        ui::scroll::Viewport::new(
-            format!("md-code-scroll-{ix}"),
-            body.flex()
-                .flex_row()
-                .whitespace_nowrap()
-                // The padding belongs to the lines, not to the scroller: a scroll
-                // container's trailing padding is not part of what it will scroll
-                // to, so the last characters of a long line sit behind the right
-                // edge with nowhere left to go. As a row's only item this column is
-                // sized by its widest line, and the padding rides along inside that
-                // width.
-                .child(column.items_start())
-                .child(over),
-            gpui::Axis::Horizontal,
-        )
-        .into_any_element()
-    }
+        return body.child(column.w_full()).child(over).into_any_element();
+    };
+    ui::scroll::Viewport::new(
+        format!("md-code-scroll-{ix}"),
+        body.flex()
+            .flex_row()
+            .whitespace_nowrap()
+            // The padding belongs to the lines, not to the scroller: a scroll
+            // container's trailing padding is not part of what it will scroll
+            // to, so the last characters of a long line sit behind the right
+            // edge with nowhere left to go. As a row's only item this column is
+            // sized by its widest line, and the padding rides along inside that
+            // width.
+            .child(column.items_start())
+            .child(over),
+        gpui::Axis::Horizontal,
+    )
+    .track_scroll(scroll)
+    .into_any_element()
 }
 
 #[cfg(test)]

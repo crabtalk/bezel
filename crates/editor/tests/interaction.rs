@@ -596,6 +596,40 @@ fn a_selection_held_past_the_bottom_scrolls_and_extends(cx: &mut TestAppContext)
 }
 
 #[gpui::test]
+fn a_selection_held_past_a_fences_side_scrolls_it_and_extends(cx: &mut TestAppContext) {
+    cx.update(|cx| {
+        markdown::AppExt::set_markdown_layout(cx, markdown::Layout { wrap_code: false })
+    });
+    let line = "let sum = first + second + third + fourth + fifth + sixth + seventh + eighth;";
+    let (editor, mut cx) = open_scrolling_with(&format!("```rust\n{line}\n```"), cx);
+    let start = cx.update(|_, cx| {
+        let (at, height) = editor
+            .read(cx)
+            .layouts()
+            .position(
+                markdown::Cursor::new(0, markdown::Part::Code, 0),
+                markdown::Affinity::Downstream,
+            )
+            .unwrap();
+        at + point(px(1.0), height / 2.0)
+    });
+    cx.simulate_mouse_down(start, gpui::MouseButton::Left, gpui::Modifiers::default());
+    let past = point(px(400.0), start.y);
+    cx.simulate_mouse_move(past, gpui::MouseButton::Left, gpui::Modifiers::default());
+    // The pointer holds still; only the timer moves anything now.
+    let reached = head(&editor, &mut cx).offset;
+    cx.executor()
+        .advance_clock(std::time::Duration::from_millis(500));
+    cx.run_until_parked();
+    cx.simulate_mouse_up(past, gpui::MouseButton::Left, gpui::Modifiers::default());
+
+    assert!(
+        head(&editor, &mut cx).offset > reached,
+        "the selection grew past offset {reached}"
+    );
+}
+
+#[gpui::test]
 fn vertical_motion_keeps_its_row_while_scrolling(cx: &mut TestAppContext) {
     let source = "word ".repeat(100);
     let (editor, mut cx) = open_scrolling_with(&source, cx);
