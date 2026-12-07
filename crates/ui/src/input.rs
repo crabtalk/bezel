@@ -385,6 +385,8 @@ pub struct TextField {
     shape: Shape,
     /// The case every edit is put through — see [`Case`].
     case: Case,
+    /// See [`Self::with_secure`].
+    secure: bool,
     selected_range: Range<usize>,
     selection_reversed: bool,
     /// The IME composition range (underlined while composing).
@@ -466,6 +468,7 @@ impl TextField {
             label: None,
             shape: Shape::Line,
             case: Case::default(),
+            secure: false,
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -573,6 +576,18 @@ impl TextField {
 
     pub fn with_shape(mut self, shape: Shape) -> Self {
         self.shape = shape;
+        self
+    }
+
+    /// Take a secret, as `NSSecureTextField` does: each character painted as a
+    /// bullet, copy and cut refused, no undo history, and input-method
+    /// composition not taken, so only what an input method commits is
+    /// inserted. Assistive technology is told the field is a password field
+    /// and is not given its value. [`Self::content`] is the text typed.
+    ///
+    /// Word motion and a double-click take the whole line.
+    pub fn with_secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
         self
     }
 
@@ -938,6 +953,22 @@ impl TextField {
 
     fn next_boundary(&self, offset: usize) -> usize {
         next_boundary(&self.content, offset)
+    }
+
+    /// Where option-left from `offset` lands.
+    fn word_before(&self, offset: usize) -> usize {
+        match self.secure {
+            true => line_start(&self.content, offset),
+            false => previous_word_boundary(&self.content, offset),
+        }
+    }
+
+    /// Where option-right from `offset` lands.
+    fn word_after(&self, offset: usize) -> usize {
+        match self.secure {
+            true => line_end(&self.content, offset),
+            false => next_word_boundary(&self.content, offset),
+        }
     }
 }
 

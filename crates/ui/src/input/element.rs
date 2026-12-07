@@ -8,6 +8,8 @@ use crate::{AppExt as _, context_menu::SecondaryPress as _};
 pub(super) fn display_text(field: &TextField) -> (chip::Chipped, bool) {
     if field.content.is_empty() {
         (chip::Chipped::plain(field.placeholder.clone()), true)
+    } else if field.secure {
+        (chip::Chipped::masked(&field.content), false)
     } else {
         (chip::chipped(&field.content, &field.chips), false)
     }
@@ -252,13 +254,13 @@ impl Render for TextField {
         let field = cx.entity().downgrade();
         div()
             .id(&self.focus_handle)
-            .role(if self.shape.is_multiline() {
-                gpui::Role::MultilineTextInput
-            } else {
-                gpui::Role::TextInput
+            .role(match (self.secure, self.shape.is_multiline()) {
+                (true, _) => gpui::Role::PasswordInput,
+                (false, true) => gpui::Role::MultilineTextInput,
+                (false, false) => gpui::Role::TextInput,
             })
             .when_some(self.label.clone(), |el, label| el.aria_label(label))
-            .aria_value(self.content.clone())
+            .when(!self.secure, |el| el.aria_value(self.content.clone()))
             .aria_placeholder(self.placeholder.clone())
             .on_a11y_action(gpui::AccessibleAction::SetValue, move |data, _, cx| {
                 if let Some(gpui::accesskit::ActionData::Value(value)) = data {

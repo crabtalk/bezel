@@ -2,6 +2,10 @@
 
 use super::*;
 
+/// What a secure field paints in place of each character: `NSSecureTextField`'s
+/// bullet.
+pub const BULLET: char = '\u{2022}';
+
 /// UTF-16 offset (what the platform IME speaks) → byte offset.
 pub fn offset_from_utf16(text: &str, offset: usize) -> usize {
     let mut utf8_offset = 0;
@@ -258,4 +262,19 @@ impl Shown {
         }
         shown.saturating_add_signed(shift)
     }
+}
+
+/// What a secure field paints for `text`: one [`BULLET`] per grapheme, and
+/// where each grapheme lines up with its bullet.
+pub fn masked(text: &str) -> (String, Shown) {
+    let mut shown = String::with_capacity(text.len());
+    let pairs: Vec<_> = text
+        .grapheme_indices(true)
+        .map(|(at, grapheme)| {
+            let from = shown.len();
+            shown.push(BULLET);
+            (at..at + grapheme.len(), from..shown.len())
+        })
+        .collect();
+    (shown, Shown::new(pairs))
 }

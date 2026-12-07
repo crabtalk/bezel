@@ -29,7 +29,8 @@ impl Gallery {
                         .flex_col()
                         .gap(px(10.0))
                         .child(self.controls.search.clone())
-                        .child(self.controls.filled.clone()),
+                        .child(self.controls.filled.clone())
+                        .child(self.controls.secret.clone()),
                 )
                 .into_any_element(),
 
@@ -764,6 +765,7 @@ impl Gallery {
 pub(crate) struct State {
     pub(crate) search: Entity<TextField>,
     pub(crate) filled: Entity<TextField>,
+    pub(crate) secret: Entity<TextField>,
     pub(crate) segment: usize,
     /// Which glyph segment the icon-only toggle group is on.
     pub(crate) segment_view: usize,
@@ -858,6 +860,11 @@ impl State {
                 let mut field = TextField::new(cx);
                 field.set_content("Select me with shift-left", cx);
                 field
+            }),
+            secret: cx.new(|cx| {
+                TextField::new(cx)
+                    .with_placeholder("Password")
+                    .with_secure(true)
             }),
             segment: 0,
             segment_view: 0,
