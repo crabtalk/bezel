@@ -11,7 +11,7 @@
 
 use gpui::{Context, EntityId, EventEmitter};
 use markdown::{AppExt as _, Block, BlockKind, Cursor, Doc, Part, Selection, Synced, Text};
-use std::{cell::RefCell, rc::Rc};
+use std::{cell::RefCell, fmt, ops::Range, rc::Rc};
 
 use crate::{
     anchor::{Anchor, Delta, SourceAnchor, SourceRanges},
@@ -103,12 +103,86 @@ pub struct Document {
     /// taken once at construction. One document, one spelling: a document that
     /// changed dialect between a read and a write would rewrite itself.
     pub(crate) marks: markdown::Marks,
-    /// Comment ranges, mapped through every edit and snapshotted with the
-    /// document. Here rather than in the app because an undo restores a whole
-    /// document and leaves no delta an app could map its own copy through.
+    /// Comment ranges, in positions of `doc`, mapped through every edit and
+    /// snapshotted with the document. A [`SourceEdit`] does not map them.
     pub(crate) anchors: Vec<Anchor>,
     pub(crate) history: History,
+    /// The markdown as of `revision`: [`Self::source`] as the last change
+    /// left it, short of an IME composition under way.
+    reported: String,
+    revision: u64,
 }
+
+/// A replacement in a document's markdown: bytes `range` of the text give way
+/// to `text`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SourceEdit {
+    pub range: Range<usize>,
+    pub text: String,
+}
+
+impl SourceEdit {
+    pub fn new(range: Range<usize>, text: impl Into<String>) -> Self {
+        Self {
+            range,
+            text: text.into(),
+        }
+    }
+
+    /// The one replacement that turns `before` into `after`, leaving out what
+    /// they share at either end. `None` when they are equal.
+    pub fn between(before: &str, after: &str) -> Option<Self> {
+        let edit = ui::input::Edit::between(before, after);
+        (edit.start != edit.old_end || edit.start != edit.new_end).then(|| Self {
+            range: edit.start..edit.old_end,
+            text: after[edit.start..edit.new_end].to_owned(),
+        })
+    }
+
+    /// Make the replacement in `text`. `false`, with `text` untouched, when
+    /// `range` is not a range of character boundaries in it.
+    pub fn apply(&self, text: &mut String) -> bool {
+        let Range { start, end } = self.range;
+        let fits = start <= end
+            && end <= text.len()
+            && text.is_char_boundary(start)
+            && text.is_char_boundary(end);
+        if fits {
+            text.replace_range(start..end, &self.text);
+        }
+        fits
+    }
+
+    /// Whether it leaves the text as it was.
+    fn is_empty(&self) -> bool {
+        self.range.is_empty() && self.text.is_empty()
+    }
+}
+
+/// Why [`Document::apply`] refused edits. Nothing was changed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ApplyError {
+    /// The edits were for revision `given` of the markdown, and the document
+    /// is at `current`.
+    Stale { given: u64, current: u64 },
+    /// Edit `index`'s range is not a range of character boundaries in the
+    /// text the edits before it leave.
+    OutOfBounds { index: usize },
+}
+
+impl fmt::Display for ApplyError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Stale { given, current } => write!(
+                f,
+                "edits for revision {given}, and the document is at revision {current}"
+            ),
+            Self::OutOfBounds { index } => write!(f, "edit {index} falls outside the text"),
+        }
+    }
+}
+
+impl std::error::Error for ApplyError {}
 
 /// A document changed under its editors. Every editor on it but the one that
 /// changed it takes the new snapshot.
@@ -117,6 +191,15 @@ pub struct DocumentEvent {
     /// document itself.
     pub(crate) by: Option<EntityId>,
     pub(crate) change: Change,
+    /// The revision of the markdown `edits` apply to. With edits the document
+    /// is at the next revision after the change; with none it stays at this
+    /// one.
+    pub revision: u64,
+    /// What the change did to the markdown, in the order the replacements
+    /// apply, each to the text the one before it left. Empty when the markdown
+    /// did not change, and while an IME composition is under way: the
+    /// composed text arrives with the change that commits it.
+    pub edits: Vec<SourceEdit>,
 }
 
 impl DocumentEvent {
@@ -151,14 +234,18 @@ impl Document {
         let synced = Synced::new(source, &marks);
         let mut doc = Tracked::new(synced.doc().clone());
         doc.ensure_block();
-        Self {
+        let mut document = Self {
             doc,
             mode: Mode::default(),
             synced: Rc::new(RefCell::new(synced)),
             marks,
             anchors: Vec::new(),
             history: History::default(),
-        }
+            reported: String::new(),
+            revision: 0,
+        };
+        document.reported = document.source();
+        document
     }
 
     /// How many undo steps to keep; [`crate::DEFAULT_UNDO_LIMIT`] until set. A
@@ -178,6 +265,7 @@ impl Document {
         self.doc.share(synced.doc().clone());
         self.doc.ensure_block();
         *self.synced.borrow_mut() = synced;
+        self.reported = self.source();
         self
     }
 
@@ -194,6 +282,7 @@ impl Document {
                 Default::default(),
             );
             self.mode = mode;
+            self.reported = self.source();
         }
         self
     }
@@ -210,6 +299,98 @@ impl Document {
 
     pub fn doc(&self) -> &Doc {
         &self.doc
+    }
+
+    /// How many changes to its markdown the document has reported, counted
+    /// from 0 at construction: the revision [`DocumentEvent::revision`] and
+    /// [`Self::apply`] name. While an IME composition is under way
+    /// [`Self::source`] holds the composed text and this revision does not.
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// Make `edits` in the markdown at `revision`, in order, each in the text
+    /// the one before it left — the form [`DocumentEvent::edits`] reports.
+    ///
+    /// One undo step. Every editor's caret and selection, and the anchors,
+    /// are carried through it as through an edit typed. Refused, with nothing
+    /// changed, when `revision` is not [`Self::revision`] or a range does not
+    /// fit the text.
+    pub fn apply(
+        &mut self,
+        revision: u64,
+        edits: &[SourceEdit],
+        cx: &mut Context<Self>,
+    ) -> Result<(), ApplyError> {
+        if revision != self.revision {
+            return Err(ApplyError::Stale {
+                given: revision,
+                current: self.revision,
+            });
+        }
+        let mut target = self.reported.clone();
+        for (index, edit) in edits.iter().enumerate() {
+            if !edit.apply(&mut target) {
+                return Err(ApplyError::OutOfBounds { index });
+            }
+        }
+        if target == self.reported {
+            return Ok(());
+        }
+        let edits: Vec<SourceEdit> = edits
+            .iter()
+            .filter(|edit| !edit.is_empty())
+            .cloned()
+            .collect();
+        let start = edits.first().map_or(0, |edit| edit.range.start);
+        let (old, anchors) = (self.doc.shared(), self.anchors.clone());
+        let (caret, deltas) = match self.mode {
+            Mode::Source => {
+                let code = |offset: usize| Cursor::new(0, Part::Code, offset);
+                // A composition under way holds text the edits were not made
+                // against.
+                let (current, composing) = (
+                    source_of(&self.doc).len(),
+                    source_of(&self.doc) != self.reported,
+                );
+                let mut splice = |range: Range<usize>, text: &str| {
+                    Delta::Spliced(self.doc.edit().replace(
+                        Selection::new(code(range.start), code(range.end)),
+                        Text::plain(text),
+                    ))
+                };
+                let deltas = if !composing {
+                    edits
+                        .iter()
+                        .map(|edit| splice(edit.range.clone(), &edit.text))
+                        .collect()
+                } else {
+                    vec![splice(0..current, &target)]
+                };
+                (code(start).clamp(&old), deltas)
+            }
+            Mode::Blocks => {
+                let mut synced = self.synced.borrow_mut();
+                synced.set_doc(old.clone());
+                let caret = synced.cursors(&[start])[0].unwrap_or_default();
+                synced.set_text(&target);
+                self.doc.share(synced.doc().clone());
+                drop(synced);
+                self.doc.ensure_block();
+                (caret, Delta::between(&old, &self.doc))
+            }
+        };
+        for delta in &deltas {
+            for anchor in &mut self.anchors {
+                anchor.map(delta);
+            }
+        }
+        self.history
+            .record(false, self.mode, &old, Selection::at(caret), &anchors);
+        self.reported = target;
+        self.report(None, Change::Edited(deltas.into()), edits, cx);
+        cx.notify();
+        Ok(())
     }
 
     /// Read the document again from `source`, in the form it is in. The undo
@@ -230,10 +411,7 @@ impl Document {
             );
         }
         self.history.clear();
-        cx.emit(DocumentEvent {
-            by: None,
-            change: Change::Reloaded,
-        });
+        self.changed(None, Change::Reloaded, cx);
         cx.notify();
     }
 
@@ -254,10 +432,7 @@ impl Document {
     /// [`Mode::Source`], the blocks otherwise.
     pub fn set_anchors(&mut self, anchors: Vec<Anchor>, cx: &mut Context<Self>) {
         self.anchors = anchors;
-        cx.emit(DocumentEvent {
-            by: None,
-            change: Change::Anchors,
-        });
+        self.changed(None, Change::Anchors, cx);
         cx.notify();
     }
 
@@ -343,10 +518,49 @@ impl Document {
                 }
             })
             .collect();
-        cx.emit(DocumentEvent {
-            by: None,
-            change: Change::Anchors,
-        });
+        self.changed(None, Change::Anchors, cx);
         cx.notify();
+    }
+
+    /// Tell every editor on the document what `change` did, with what it did
+    /// to the markdown.
+    pub(crate) fn changed(&mut self, by: Option<EntityId>, change: Change, cx: &mut Context<Self>) {
+        self.report(by, change, Vec::new(), cx);
+    }
+
+    /// [`Self::changed`], for a change that made `edits` in the markdown
+    /// already taken into `reported`. What else the change did to it follows
+    /// them.
+    fn report(
+        &mut self,
+        by: Option<EntityId>,
+        change: Change,
+        mut edits: Vec<SourceEdit>,
+        cx: &mut Context<Self>,
+    ) {
+        if !matches!(change, Change::Composing | Change::Anchors) {
+            let edit = match self.mode {
+                Mode::Blocks => {
+                    let mut synced = self.synced.borrow_mut();
+                    synced.set_doc(self.doc.shared());
+                    SourceEdit::between(&self.reported, synced.text())
+                }
+                Mode::Source => SourceEdit::between(&self.reported, source_of(&self.doc)),
+            };
+            if let Some(edit) = edit {
+                edit.apply(&mut self.reported);
+                edits.push(edit);
+            }
+        }
+        let revision = self.revision;
+        if !edits.is_empty() {
+            self.revision += 1;
+        }
+        cx.emit(DocumentEvent {
+            by,
+            change,
+            revision,
+            edits,
+        });
     }
 }

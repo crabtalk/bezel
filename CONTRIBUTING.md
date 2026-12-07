@@ -116,9 +116,8 @@ the menus — *which key does it* against `markdown`'s *what an edit does*. Its
 chords are `ui::TextField`'s, and so are its rules: vertical motion is geometry
 through the painted layouts rather than arithmetic on line numbers, and undo
 coalesces by adjacency rather than by a pause, so there is no timing threshold
-to invent. `history` holds whole-document snapshots, which is why comment
-anchors sit beside them: an undo restores a whole document, leaving no delta an
-app could map its own copy of a range through.
+to invent. `history` holds whole-document snapshots, the comment anchors with
+them.
 
 ## Dependencies
 
