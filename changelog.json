@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.2.36",
+    "date": "2026-12-08",
+    "summary": "A document reports each change to its markdown as source edits numbered by revision, and takes edits in the same form from elsewhere as one undo step.",
+    "new": [
+      "`SourceEdit`: bytes `range` of a document's markdown giving way to `text`, with `SourceEdit::between` for the one replacement between two texts and `SourceEdit::apply` to make it in a `String`.",
+      "`DocumentEvent::revision` and `DocumentEvent::edits`: the revision of the markdown a change applies to and the source edits it made, empty while an IME composition is under way.",
+      "`Document::revision`: how many changes to its markdown the document has reported.",
+      "`Document::apply` makes source edits at a revision as one undo step, carrying every editor's caret and selection and the anchors through them as through typing; it refuses with `ApplyError`, changing nothing, when the revision is not the document's or a range does not fit the text."
+    ]
+  },
+  {
     "version": "0.2.35",
     "date": "2026-11-30",
     "summary": "A fence scrolls sideways under a selection held past its side, a tab's close button sits at the platform's edge, and a bookmark's cover keeps its image's shape.",
