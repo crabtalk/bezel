@@ -312,8 +312,8 @@ impl Render for TextField {
             .when(self.shape == Shape::Fill, |field| field.h_full())
             .when(self.frame, |field| {
                 field
-                    .px(px(10.0))
-                    .py(px(7.0))
+                    .px(px(FRAME_PAD_X))
+                    .py(px(FRAME_PAD_Y))
                     .rounded(px(Theme::button_radius()))
                     .bg(theme.input_bg)
                     .border_1()
@@ -331,6 +331,14 @@ impl Render for TextField {
             .line_height(px(self.metrics.line_height()))
             .text_color(self.text_color.unwrap_or(theme.text))
             .child(TextFieldElement { field: cx.entity() })
+            .when_some(self.trailing.clone(), |field, trailing| {
+                field
+                    .flex()
+                    .flex_row()
+                    .items_center()
+                    .gap(px(Theme::SPACE))
+                    .child(div().flex_none().child(trailing(self, _window, cx)))
+            })
             .children(self.edit_menu(_window, cx))
     }
 }

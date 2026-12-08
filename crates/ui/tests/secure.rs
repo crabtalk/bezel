@@ -89,4 +89,11 @@ fn undo_gives_nothing_back(cx: &mut TestAppContext) {
     cx.simulate_keystrokes("backspace");
     cx.dispatch_action(input::Undo);
     assert_eq!(content(&field, &mut cx), "hunter");
+
+    // Edits made unmasked are not given back once the field is masked again.
+    cx.update(|_, cx| field.update(cx, |field, cx| field.set_secure(false, cx)));
+    cx.simulate_keystrokes("backspace");
+    cx.update(|_, cx| field.update(cx, |field, cx| field.set_secure(true, cx)));
+    cx.dispatch_action(input::Undo);
+    assert_eq!(content(&field, &mut cx), "hunte");
 }
