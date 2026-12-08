@@ -42,9 +42,7 @@ struct Snapshot {
     /// switch to the source lands in the form it was taken in.
     mode: Mode,
     selection: Selection,
-    /// Carried with the document because an undo replaces it wholesale: there
-    /// is no delta to map an anchor through, so the anchors of that moment have
-    /// to be the ones that come back.
+    /// The anchors as they stood over `doc`; a step restores them with it.
     anchors: Vec<Anchor>,
 }
 

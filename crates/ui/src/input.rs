@@ -17,10 +17,10 @@
 //! // …then render it: .child(field.clone())
 //! ```
 
-use std::{borrow::Cow, ops::Range, time::Duration};
+use std::{borrow::Cow, ops::Range, rc::Rc, time::Duration};
 
 use gpui::{
-    App, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementId,
+    AnyElement, App, Bounds, ClipboardItem, Context, CursorStyle, DispatchPhase, ElementId,
     ElementInputHandler, Entity, EntityInputHandler, EventEmitter, FocusHandle, Focusable, Global,
     GlobalElementId, Hsla, KeyBinding, LayoutId, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, PaintQuad, Pixels, Point, SharedString, Style, Task, TextRun, UTF16Selection,
@@ -28,7 +28,7 @@ use gpui::{
 };
 use unicode_segmentation::UnicodeSegmentation as _;
 
-use theme::{HighlightKind, Metrics, SyntaxPalette, TextStyle, Theme};
+use theme::{ControlSize, HighlightKind, Metrics, SyntaxPalette, TextStyle, Theme};
 
 pub mod caret;
 mod chip;
@@ -185,6 +185,12 @@ pub(crate) fn set_caret_blink(blink: bool, cx: &mut App) {
 /// Width of the caret. Named because horizontal scrolling has to keep the caret
 /// itself on screen, not merely the character before it.
 const CARET_WIDTH: Pixels = px(2.);
+
+/// A framed field's padding inside its 1pt border. Measured on macOS 26,
+/// 2026-12-08, off a regular `NSTextField`: 24pt tall around its 16pt line box,
+/// its first glyph drawn 6pt in from its edge.
+const FRAME_PAD_X: f32 = 5.0;
+const FRAME_PAD_Y: f32 = ControlSize::Regular.pad_y() - 1.0;
 
 /// The key context the field claims; bindings from [`init`] are scoped to it.
 pub const KEY_CONTEXT: &str = "TextField";
@@ -385,6 +391,8 @@ pub struct TextField {
     shape: Shape,
     /// The case every edit is put through — see [`Case`].
     case: Case,
+    /// See [`Self::with_secure`].
+    secure: bool,
     selected_range: Range<usize>,
     selection_reversed: bool,
     /// The IME composition range (underlined while composing).
@@ -449,7 +457,12 @@ pub struct TextField {
     chips: Vec<Chip>,
     /// The right-click menu.
     menu: crate::context_menu::ContextMenu<Self>,
+    /// See [`Self::set_trailing`].
+    trailing: Option<Trailing>,
 }
+
+/// What a field draws at its trailing edge, built each time it draws.
+pub type Trailing = Rc<dyn Fn(&TextField, &mut Window, &mut App) -> AnyElement>;
 
 impl EventEmitter<FieldEvent> for TextField {}
 
@@ -466,6 +479,7 @@ impl TextField {
             label: None,
             shape: Shape::Line,
             case: Case::default(),
+            secure: false,
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -488,6 +502,7 @@ impl TextField {
             matches: Vec::new(),
             chips: Vec::new(),
             menu: Default::default(),
+            trailing: None,
         }
     }
 
@@ -574,6 +589,45 @@ impl TextField {
     pub fn with_shape(mut self, shape: Shape) -> Self {
         self.shape = shape;
         self
+    }
+
+    /// Take a secret, as `NSSecureTextField` does: each character painted as a
+    /// bullet, copy and cut refused, no undo history, and input-method
+    /// composition not taken, so only what an input method commits is
+    /// inserted. Assistive technology is told the field is a password field
+    /// and is not given its value. [`Self::content`] is the text typed.
+    ///
+    /// Word motion and a double-click take the whole line.
+    pub fn with_secure(mut self, secure: bool) -> Self {
+        self.secure = secure;
+        self
+    }
+
+    /// [`Self::with_secure`] from here on. Turning it on drops the undo
+    /// history and any composition under way.
+    pub fn set_secure(&mut self, secure: bool, cx: &mut Context<Self>) {
+        if self.secure == secure {
+            return;
+        }
+        self.secure = secure;
+        if secure {
+            self.history.clear();
+            self.last_edit = None;
+            self.marked_range = None;
+        }
+        cx.notify();
+    }
+
+    pub fn secure(&self) -> bool {
+        self.secure
+    }
+
+    /// Draw `trailing` inside the field's frame at its trailing edge, after
+    /// the text: an accessory such as a button that reveals a secret. It is
+    /// handed the field as it draws.
+    pub fn set_trailing(&mut self, trailing: Option<Trailing>, cx: &mut Context<Self>) {
+        self.trailing = trailing;
+        cx.notify();
     }
 
     pub fn with_case(mut self, case: Case) -> Self {
@@ -938,6 +992,22 @@ impl TextField {
 
     fn next_boundary(&self, offset: usize) -> usize {
         next_boundary(&self.content, offset)
+    }
+
+    /// Where option-left from `offset` lands.
+    fn word_before(&self, offset: usize) -> usize {
+        match self.secure {
+            true => line_start(&self.content, offset),
+            false => previous_word_boundary(&self.content, offset),
+        }
+    }
+
+    /// Where option-right from `offset` lands.
+    fn word_after(&self, offset: usize) -> usize {
+        match self.secure {
+            true => line_end(&self.content, offset),
+            false => next_word_boundary(&self.content, offset),
+        }
     }
 }
 

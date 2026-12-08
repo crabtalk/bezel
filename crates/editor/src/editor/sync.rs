@@ -19,7 +19,7 @@ impl Editor {
             document.doc = doc;
             document.mode = mode;
             document.anchors = anchors;
-            cx.emit(DocumentEvent { by, change });
+            document.changed(by, change, cx);
         });
     }
 

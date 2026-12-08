@@ -82,12 +82,20 @@ pub trait Buttons: ThemeExt {
     /// An icon carries no accessible name — reach for
     /// [`crate::tooltip`] on the way past.
     fn icon_button(&self, icon: impl Into<Icon>, style: ButtonStyle, fade: Option<Fade>) -> Div {
+        self.icon_button_at(icon, ICON_GLYPH, style, fade)
+    }
+
+    /// [`Self::icon_button`] with its glyph `glyph` points across, for an icon
+    /// that fills its box more or less than its neighbours do.
+    fn icon_button_at(
+        &self,
+        icon: impl Into<Icon>,
+        glyph: f32,
+        style: ButtonStyle,
+        fade: Option<Fade>,
+    ) -> Div {
         let (button, tint) = appearance(self.theme(), square(), style, None, fade, true);
-        button.child(
-            crate::icons::icon(icon)
-                .size(px(ICON_GLYPH))
-                .text_color(tint),
-        )
+        button.child(crate::icons::icon(icon).size(px(glyph)).text_color(tint))
     }
 
     /// [`Self::icon_button`]'s square with its glyph in `tint`, and no hover:
@@ -305,9 +313,10 @@ pub(super) fn appearance(
             (theme.text, theme.on_solid)
         };
         (
+            // The label keeps its role's weight: a default `NSButton` sets its
+            // title in the regular system font (macOS 26, 2026-12-08).
             frame
                 .bg(fill)
-                .font_weight(gpui::FontWeight::MEDIUM)
                 .text_color(tint)
                 .when(interactive, |button| button.hover(|s| s.opacity(0.9))),
             tint,

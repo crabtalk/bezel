@@ -6,10 +6,9 @@
 //! is. What is here is the range, its wash, and what keeps it over the same
 //! words.
 //!
-//! The anchors live in the editor rather than in the app because
-//! [`crate::History`] restores whole-document snapshots: an undo has no delta to
-//! map an anchor through, so the store has to sit where the history can carry
-//! it back.
+//! A range is a position in the document's blocks, which a
+//! [`crate::SourceEdit`] does not map. [`crate::History`] snapshots the anchors
+//! with the document, and a step back restores them.
 //!
 //! Mapping follows the **left-sticky** rule the marks already follow
 //! (`markdown::Text::insert`): text typed at the end of a range joins it, text
@@ -18,7 +17,7 @@
 
 use std::ops::Range;
 
-use markdown::{Annotation, Cursor, Part, Selection, Splice};
+use markdown::{Annotation, Cursor, Doc, Part, Selection, Splice};
 
 /// The app's key for a comment or a highlight. Opaque — nothing here looks
 /// inside one.
@@ -114,6 +113,80 @@ pub(crate) enum Delta {
 }
 
 impl Delta {
+    /// The steps from `old` to `new`, a document whose blocks are `old`'s
+    /// with one run of them replaced. A run replaced by as many blocks with
+    /// the same parts is a splice of each text that changed, from the first
+    /// byte that differs to the last; any other run is one splice over it
+    /// whole, leaving positions inside it at the end of what replaced it.
+    pub(crate) fn between(old: &Doc, new: &Doc) -> Vec<Self> {
+        let (was, now) = (&old.blocks, &new.blocks);
+        let p = was.iter().zip(now).take_while(|(a, b)| a == b).count();
+        let room = was.len().min(now.len()) - p;
+        let q = was
+            .iter()
+            .rev()
+            .zip(now.iter().rev())
+            .take(room)
+            .take_while(|(a, b)| a == b)
+            .count();
+        let (gone, came) = (p..was.len() - q, p..now.len() - q);
+        if gone.is_empty() {
+            return match came.is_empty() {
+                true => Vec::new(),
+                false => vec![Self::Opened {
+                    at: p,
+                    count: came.len(),
+                }],
+            };
+        }
+        if gone.len() == came.len() && gone.clone().all(|ix| was[ix].parts() == now[ix].parts()) {
+            return gone
+                .flat_map(|ix| {
+                    was[ix].parts().into_iter().filter_map(move |part| {
+                        let (before, after) =
+                            (&was[ix].text_at(part)?.text, &now[ix].text_at(part)?.text);
+                        let edit = ui::input::Edit::between(before, after);
+                        (edit.start != edit.old_end || edit.start != edit.new_end).then(|| {
+                            Self::Spliced(Splice {
+                                removed: Selection::new(
+                                    Cursor::new(ix, part, edit.start),
+                                    Cursor::new(ix, part, edit.old_end),
+                                ),
+                                caret: Cursor::new(ix, part, edit.new_end),
+                                blocks: 0,
+                            })
+                        })
+                    })
+                })
+                .collect();
+        }
+        let end_of = |ix: usize| {
+            let part = now[ix].parts().last().copied().unwrap_or_default();
+            let offset = now[ix].text_at(part).map_or(0, |text| text.text.len());
+            Cursor::new(ix, part, offset)
+        };
+        let caret = if !came.is_empty() {
+            end_of(came.end - 1)
+        } else if p < now.len() {
+            Cursor::new(p, Part::default(), 0).clamp(new)
+        } else {
+            p.checked_sub(1).map(end_of).unwrap_or_default()
+        };
+        // Past every part and offset of the run's last block.
+        let last = Part::Cell {
+            row: usize::MAX,
+            column: usize::MAX,
+        };
+        vec![Self::Spliced(Splice {
+            removed: Selection::new(
+                Cursor::new(p, Part::default(), 0),
+                Cursor::new(gone.end - 1, last, usize::MAX),
+            ),
+            caret,
+            blocks: came.len() as isize - gone.len() as isize,
+        })]
+    }
+
     /// Where `at` ends up, and `None` when the block under it went away.
     pub(crate) fn cursor(&self, at: Cursor) -> Option<Cursor> {
         match self {

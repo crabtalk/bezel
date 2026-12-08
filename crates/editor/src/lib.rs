@@ -27,7 +27,7 @@ mod text_size;
 
 pub use anchor::{Anchor, AnchorId, SourceAnchor, SourceRanges};
 pub use block_menu::defaults as block_menu_defaults;
-pub use document::{Document, DocumentEvent};
+pub use document::{ApplyError, Document, DocumentEvent, SourceEdit};
 #[doc(hidden)]
 pub use editor::menu::{BLOCK_HANDLE, BLOCK_MENU, SLASH_MENU};
 pub use editor::{

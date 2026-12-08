@@ -38,6 +38,17 @@ impl Chipped {
             titles: Vec::new(),
         }
     }
+
+    /// `text` as a secure field shows it — see [`masked`].
+    pub fn masked(text: &str) -> Self {
+        let (text, shown) = masked(text);
+        Self {
+            text: text.into(),
+            shown,
+            slots: Vec::new(),
+            titles: Vec::new(),
+        }
+    }
 }
 
 /// `content` with `chips` shown. `chips` is in document order; a chip that
