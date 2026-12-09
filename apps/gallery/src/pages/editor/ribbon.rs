@@ -39,7 +39,7 @@ use theme::{TextStyle, Theme, Typeset};
 use ui::{
     popover::{self, Popup},
     scroll::{self, Axes},
-    tooltip::Tooltip,
+    tooltip::{Tooltip, TooltipExt as _},
     widgets::{ButtonStyle, Buttons, Controls},
 };
 
@@ -287,7 +287,7 @@ impl RibbonDemo {
                 // against `editor::CONTEXT` rather than against focus, because
                 // the bar names the editor's chord whether or not the caret is
                 // still in it.
-                .tooltip(move |window, cx| match &action {
+                .with_tooltip(move |window, cx| match &action {
                     Some(action) => {
                         Tooltip::for_action_in(label, action.as_ref(), editor::CONTEXT, window, cx)
                     }

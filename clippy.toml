@@ -1,0 +1,10 @@
+disallowed-methods = [
+    { path = "gpui::deferred", reason = "mount overlays with bezel's popover or floating layers" },
+    { path = "gpui::anchored", reason = "anchor overlays with bezel's popover layers" },
+    { path = "gpui::Interactivity::tooltip", reason = "use bezel's TooltipExt::with_tooltip" },
+    { path = "gpui::StatefulInteractiveElement::tooltip", reason = "use bezel's TooltipExt::with_tooltip" },
+    { path = "gpui::InteractiveText::tooltip", reason = "use bezel's Tooltip::attach_text" },
+    { path = "gpui::Interactivity::hoverable_tooltip", reason = "use bezel's HoverCardExt::with_hover_card" },
+    { path = "gpui::StatefulInteractiveElement::hoverable_tooltip", reason = "use bezel's HoverCardExt::with_hover_card" },
+    { path = "gpui::InteractiveText::hoverable_tooltip", reason = "use bezel's HoverCard::attach_text" },
+]

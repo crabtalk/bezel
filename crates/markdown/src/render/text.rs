@@ -1,7 +1,7 @@
 //! Inline text: flattening to runs, painting, carets and selection rects.
 
 use super::*;
-use ui::input::overdraw::Layers;
+use ui::{hover_card::HoverCard, input::overdraw::Layers};
 
 /// Inline content flattened for shaping: one string, its runs, and the ranges
 /// that need painting underneath (link clicks, inline-code washes, mentions).
@@ -344,27 +344,33 @@ pub(super) fn painted_text(
     let link_ranges: Vec<Range<usize>> =
         flat.links.iter().map(|(range, _)| range.clone()).collect();
     let press_layout = layout.clone();
-    let painted: AnyElement = if flat.links.is_empty() {
-        styled.into_any_element()
-    } else {
-        let hovered = flat.links.clone();
-        let (ranges, urls): (Vec<_>, Vec<_>) = flat.links.into_iter().unzip();
-        let jump = overlay.jump.cloned();
-        let base = overlay.base.map(Path::to_path_buf);
-        let hover_base = base.clone();
-        InteractiveText::new(ElementId::named_usize("md-text", ix), styled)
-            .on_click(ranges, move |clicked, window, cx| {
-                if let Some(url) = urls.get(clicked) {
-                    let link = crate::Link::new(url, base.as_deref());
-                    crate::app::link::follow(link, jump.as_ref(), window, cx);
-                }
-            })
-            .hoverable_tooltip(move |at, _window, cx| {
+    let painted: AnyElement =
+        if flat.links.is_empty() {
+            styled.into_any_element()
+        } else {
+            let hovered = flat.links.clone();
+            let (ranges, urls): (Vec<_>, Vec<_>) = flat.links.into_iter().unzip();
+            let jump = overlay.jump.cloned();
+            let base = overlay.base.map(Path::to_path_buf);
+            let hover_base = base.clone();
+            let trigger = InteractiveText::new(ElementId::named_usize("md-text", ix), styled)
+                .on_click(ranges, move |clicked, window, cx| {
+                    if let Some(url) = urls.get(clicked) {
+                        let link = crate::Link::new(url, base.as_deref());
+                        crate::app::link::follow(link, jump.as_ref(), window, cx);
+                    }
+                });
+            HoverCard::attach_text(trigger, move |at, _, _| {
                 let (_, url) = hovered.iter().find(|(range, _)| range.contains(&at))?;
-                Some(HoverCard::view(url, hover_base.clone(), cx))
+                let url = url.clone();
+                let base = hover_base.clone();
+                Some(move |window: &mut Window, cx: &mut App| {
+                    let link = crate::Link::new(&url, base.as_deref());
+                    crate::app::link::hover(link, window, cx)
+                })
             })
             .into_any_element()
-    };
+        };
 
     // The wash is painted before the text — an earlier sibling is underneath —
     // reading glyph geometry from the text's own layout handle. Pure paint,

@@ -26,7 +26,7 @@ use motion::{Fade, Painter};
 use theme::{TextStyle, Theme, Typeset};
 use ui::{
     scroll::{self, Axes},
-    tooltip::Tooltip,
+    tooltip::{Tooltip, TooltipExt as _},
     widgets::{ButtonStyle, Buttons},
 };
 
@@ -312,7 +312,7 @@ impl CanvasDemo {
             .control_group()
             .child(
                 button("note", icons::glyph::StickyNote)
-                    .tooltip(tip("Add a note — under the selection, or in the middle"))
+                    .with_tooltip(tip("Add a note — under the selection, or in the middle"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.add(false, cx);
                         this.refocus(window, cx);
@@ -320,7 +320,7 @@ impl CanvasDemo {
             )
             .child(
                 button("session", icons::glyph::MessageSquare)
-                    .tooltip(tip("Add a session — under the selection, or in the middle"))
+                    .with_tooltip(tip("Add a session — under the selection, or in the middle"))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.add(true, cx);
                         this.refocus(window, cx);
@@ -329,7 +329,7 @@ impl CanvasDemo {
             .child(
                 button("remove", icons::glyph::Trash)
                     .when(!removable, |button| button.opacity(0.4))
-                    .tooltip(chord(
+                    .with_tooltip(chord(
                         "Remove the selection",
                         Box::new(canvas::keys::Remove),
                     ))
@@ -348,7 +348,7 @@ impl CanvasDemo {
             .child(
                 button("undo", icons::glyph::Undo2)
                     .when(!can_undo, |button| button.opacity(0.4))
-                    .tooltip(chord("Undo", Box::new(canvas::keys::Undo)))
+                    .with_tooltip(chord("Undo", Box::new(canvas::keys::Undo)))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.view.update(cx, |view, cx| {
                             view.update_editor(cx, |editor| editor.undo())
@@ -359,7 +359,7 @@ impl CanvasDemo {
             .child(
                 button("redo", icons::glyph::Redo2)
                     .when(!can_redo, |button| button.opacity(0.4))
-                    .tooltip(chord("Redo", Box::new(canvas::keys::Redo)))
+                    .with_tooltip(chord("Redo", Box::new(canvas::keys::Redo)))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.view.update(cx, |view, cx| {
                             view.update_editor(cx, |editor| editor.redo())
@@ -373,7 +373,7 @@ impl CanvasDemo {
                 .control_group()
                 .children(DragMode::ALL.map(|(mode, key, glyph, text)| {
                     lit(button(key, glyph), self.drag == mode)
-                        .tooltip(tip(text))
+                        .with_tooltip(tip(text))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.drag = mode;
                             this.view.update(cx, |view, cx| {
@@ -389,7 +389,7 @@ impl CanvasDemo {
                 .control_group()
                 .children(LayoutMode::ALL.map(|(mode, key, glyph, text)| {
                     lit(button(key, glyph), self.layout == mode)
-                        .tooltip(tip(text))
+                        .with_tooltip(tip(text))
                         .on_click(cx.listener(move |this, _, window, cx| {
                             this.layout = mode;
                             this.view.update(cx, |view, cx| {
@@ -402,7 +402,7 @@ impl CanvasDemo {
 
         let snapping = theme.control_group().child(
             lit(button("snap", icons::glyph::Grip), self.snap)
-                .tooltip(tip(
+                .with_tooltip(tip(
                     "Snap — to a grid of 20, and to the lines other nodes share",
                 ))
                 .on_click(cx.listener(|this, _, window, cx| {
@@ -426,7 +426,7 @@ impl CanvasDemo {
             .control_group()
             .child(
                 button("zoom-out", icons::glyph::ZoomOut)
-                    .tooltip(chord("Zoom out", Box::new(canvas::keys::ZoomOut)))
+                    .with_tooltip(chord("Zoom out", Box::new(canvas::keys::ZoomOut)))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.view.update(cx, |view, cx| {
                             view.update_editor(cx, |editor| editor.zoom_out())
@@ -446,7 +446,7 @@ impl CanvasDemo {
             )
             .child(
                 button("zoom-in", icons::glyph::ZoomIn)
-                    .tooltip(chord("Zoom in", Box::new(canvas::keys::ZoomIn)))
+                    .with_tooltip(chord("Zoom in", Box::new(canvas::keys::ZoomIn)))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.view.update(cx, |view, cx| {
                             view.update_editor(cx, |editor| editor.zoom_in())
@@ -456,7 +456,7 @@ impl CanvasDemo {
             )
             .child(
                 button("fit", icons::glyph::Scan)
-                    .tooltip(chord("Fit the whole document", Box::new(canvas::keys::Fit)))
+                    .with_tooltip(chord("Fit the whole document", Box::new(canvas::keys::Fit)))
                     .on_click(cx.listener(|this, _, window, cx| {
                         this.view
                             .update(cx, |view, cx| view.update_editor(cx, |editor| editor.fit()));

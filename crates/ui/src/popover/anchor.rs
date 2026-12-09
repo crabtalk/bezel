@@ -64,6 +64,7 @@ pub(super) fn menu_motion(id: SharedString, exit: Option<f32>, inner: gpui::Div)
 }
 
 /// The common floating layer. Trigger wrappers only choose the origin.
+#[allow(clippy::disallowed_methods)]
 pub(super) fn menu_layer(
     id: impl Into<SharedString>,
     content: AnyElement,

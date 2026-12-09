@@ -108,6 +108,7 @@ pub fn place(
 ///
 /// `content` arrives already wrapped in its surface and its entrance: this
 /// positions it and nothing else.
+#[allow(clippy::disallowed_methods)]
 pub(super) fn layer(content: AnyElement, chain: &Chain) -> AnyElement {
     let anchor = Rc::new(Cell::new(None));
     let measure = {

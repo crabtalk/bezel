@@ -3,8 +3,8 @@
 
 use std::{cell::Cell, rc::Rc};
 
-use gpui::{TestAppContext, VisualTestContext, canvas, div, prelude::*, px, size};
-use ui::cover;
+use gpui::{TestAppContext, VisualTestContext, canvas, div, point, prelude::*, px, size};
+use ui::{cover, popover};
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Place {
@@ -53,7 +53,15 @@ impl gpui::Render for Page {
         match self.place {
             Place::After => page.child(over().child(cover::cover())),
             Place::Beside => page.child(beside.child(cover::cover())),
-            Place::Deferred => page.child(gpui::deferred(over().child(cover::cover()))),
+            Place::Deferred => page.child(popover::menu_at(
+                "cover",
+                point(px(50.0), px(50.0)),
+                div()
+                    .size(px(100.0))
+                    .child(cover::cover())
+                    .into_any_element(),
+                None,
+            )),
             Place::None | Place::Before => page,
         }
     }
@@ -67,6 +75,7 @@ fn open(
     Rc<Cell<Option<bool>>>,
     VisualTestContext,
 ) {
+    cx.update(|cx| theme::Theme::install(theme::Appearance::Dark, cx));
     let seen = Rc::new(Cell::new(None));
     let window = cx.add_window({
         let seen = seen.clone();

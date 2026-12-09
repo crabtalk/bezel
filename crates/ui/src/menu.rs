@@ -16,7 +16,7 @@ use crate::{
     input::{FieldEvent, TextField},
     keys, popover, scroll,
     surface::Control,
-    tooltip::Tooltip,
+    tooltip::{Tooltip, TooltipExt as _},
 };
 use gpui::{
     Action, App, Axis, Context, Entity, Focusable as _, Global, KeyBinding, MouseDownEvent, Pixels,
@@ -1008,7 +1008,7 @@ impl<V: 'static> Tree<V> {
                     .aria_label(label.clone())
                     .debug_selector(move || selector);
                 let row = row.when_some(hint, |row, hint| {
-                    row.tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
+                    row.with_tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
                 });
                 row.when(indent > 0, |row| {
                     row.pl(px(popover::MENU_ROW_INSET) + step * indent as f32)

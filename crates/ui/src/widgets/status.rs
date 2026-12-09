@@ -10,7 +10,11 @@ use gpui::{ClipboardItem, Div, ElementId, SharedString, Stateful, div, prelude::
 use icons::Icon;
 use theme::{TextStyle, Theme, ThemeExt, Typeset};
 
-use crate::{stack, tooltip::Tooltip, widgets::Layout};
+use crate::{
+    stack,
+    tooltip::{Tooltip, TooltipExt as _},
+    widgets::Layout,
+};
 
 /// Padding inside a [`Status::step_row`] and the [`Status::step_output`] under
 /// it — the two have to agree or the output's first character sits left of the
@@ -235,7 +239,7 @@ pub trait Status: ThemeExt {
             .min_w_0()
             .truncate()
             .cursor_pointer()
-            .tooltip(move |window, cx| Tooltip::text(tip.clone(), window, cx))
+            .with_tooltip(move |window, cx| Tooltip::text(tip.clone(), window, cx))
             .on_click(move |_, _, cx| {
                 cx.write_to_clipboard(ClipboardItem::new_string(full.clone()))
             })

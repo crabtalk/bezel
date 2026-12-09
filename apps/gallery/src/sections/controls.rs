@@ -1,5 +1,5 @@
 use crate::*;
-use ui::AppExt as _;
+use ui::{AppExt as _, tooltip::TooltipExt as _};
 
 impl Gallery {
     pub(crate) fn controls(
@@ -397,7 +397,7 @@ impl Gallery {
                                     cx.notify();
                                 },
                             )
-                            .tooltip(move |window, cx| Tooltip::text(label, window, cx))
+                            .with_tooltip(move |window, cx| Tooltip::text(label, window, cx))
                             .into_any_element()
                         }),
                     ),
