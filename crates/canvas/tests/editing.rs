@@ -150,7 +150,7 @@ fn text_presentation_selects_the_editing_control_without_changing_content() {
     assert_eq!((field.control)(&node), Control::Text);
     assert_eq!((field.read)(&node), "Keep this text");
     let group = kind::group();
-    assert_eq!((group.rules.edit.unwrap().control)(&node), Control::Name);
+    assert!(group.name.is_some() && group.rules.edit.is_none());
 }
 
 #[gpui::test]

@@ -100,6 +100,12 @@ pub struct Style {
     pub dot_spacing: f32,
     /// A grid dot, in screen pixels.
     pub dot: f32,
+    /// The space between a node and its name above it, in screen pixels at
+    /// the name's full size.
+    pub name_gap: f32,
+    /// The most canvas units one screen pixel of a name spans. Zoomed out
+    /// past it, a name and its gap shrink with the canvas.
+    pub name_most: f32,
 }
 
 impl Default for Style {
@@ -114,6 +120,8 @@ impl Default for Style {
             marquee_wash: 0.08,
             dot_spacing: 12.0,
             dot: 1.5,
+            name_gap: 4.0,
+            name_most: 3.5,
         }
     }
 }

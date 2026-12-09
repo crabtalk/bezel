@@ -25,8 +25,13 @@ pub(super) const TEXT_CONTEXT: &str = "BezelCanvasText";
 
 pub(super) enum Target {
     Node(String),
+    /// A node's name, its `label`, on a named kind.
+    Name(String),
     Edge(String),
-    New { node: Box<Node>, at: (i64, i64) },
+    New {
+        node: Box<Node>,
+        at: (i64, i64),
+    },
 }
 
 pub(super) enum Input {
@@ -74,6 +79,13 @@ impl Session {
     pub fn node_id(&self) -> Option<&str> {
         match &self.target {
             Target::Node(id) => Some(id),
+            _ => None,
+        }
+    }
+
+    pub fn name_id(&self) -> Option<&str> {
+        match &self.target {
+            Target::Name(id) => Some(id),
             _ => None,
         }
     }
@@ -133,7 +145,11 @@ impl CanvasView {
         let Some(node) = self.editor.canvas().node(&id) else {
             return;
         };
-        let Some(field) = self.editor.kinds().get(&node.kind).rules.edit.as_ref() else {
+        let kind = self.editor.kinds().get(&node.kind);
+        let Some(field) = kind.rules.edit.as_ref() else {
+            if kind.name.is_some() {
+                self.edit_name(id, window, cx);
+            }
             return;
         };
         let control = (field.control)(node);
@@ -143,6 +159,23 @@ impl CanvasView {
         }
         let value = (field.read)(node);
         self.start_editing(Target::Node(id), control, &value, group, window, cx);
+    }
+
+    /// Rename node `id` in place, above it, where its kind is named.
+    pub fn edit_name(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
+        self.sync_document(cx);
+        if self.editor.options().read_only {
+            return;
+        }
+        self.stop_editing(window, cx);
+        let Some(node) = self.editor.canvas().node(&id) else {
+            return;
+        };
+        let Some(name) = &self.editor.kinds().get(&node.kind).name else {
+            return;
+        };
+        let value = name(node).unwrap_or_default();
+        self.start_editing(Target::Name(id), Control::Name, &value, None, window, cx);
     }
 
     pub(super) fn edit_edge(&mut self, id: String, window: &mut Window, cx: &mut Context<Self>) {
@@ -282,7 +315,7 @@ impl CanvasView {
                 write(&mut edge, value);
                 Change::UpdateEdge { edge }
             }
-            Target::New { .. } => return,
+            Target::Name(_) | Target::New { .. } => return,
         };
         self.update_editor(cx, |editor| editor.submit([change]));
     }
@@ -300,10 +333,11 @@ impl CanvasView {
             .or_else(|| edge.map(|edge| edge.text_size()))
             .unwrap_or(model::TEXT_SIZE);
         let mut typography = presentation::text_typography(cx, size, self.editor.zoom());
-        if node.is_some_and(|node| node.kind == model::GROUP) {
-            typography.body = Metrics::from(TextStyle::Callout).scaled(self.editor.zoom());
+        let mut color = node.and_then(|node| node.text_color(Theme::of(cx)));
+        if session.name_id().is_some() {
+            typography.body = Metrics::from(TextStyle::Callout).scaled(self.name_scale());
+            color = Some(Theme::of(cx).text_muted);
         }
-        let color = node.and_then(|node| node.text_color(Theme::of(cx)));
         match &session.input {
             Input::Document(input) => input.update(cx, |input, cx| {
                 if input.typography != Some(typography) || input.text_color != color {
@@ -325,6 +359,19 @@ impl CanvasView {
         }
     }
 
+    /// Escape: end editing, dropping a name being typed.
+    pub(super) fn cancel_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self
+            .editing
+            .as_ref()
+            .is_some_and(|session| session.name_id().is_some())
+        {
+            self.editing = None;
+            cx.notify();
+        }
+        self.stop_editing(window, cx);
+    }
+
     pub fn stop_editing(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let editing = self.editing.is_some();
         self.end_editing(cx);
@@ -333,8 +380,21 @@ impl CanvasView {
         }
     }
 
+    /// End editing; a name being typed lands as it stands.
     pub(super) fn end_editing(&mut self, cx: &mut Context<Self>) {
         if let Some(session) = self.editing.take() {
+            if let Some(id) = session.name_id()
+                && !self.editor.options().read_only
+                && let Some(mut node) = self.editor.canvas().node(id).cloned()
+            {
+                let value = session.input.source(cx);
+                let label = (!value.is_empty()).then_some(value);
+                let name = self.editor.kinds().get(&node.kind).name.clone();
+                if name.is_some_and(|name| name(&node) != label) {
+                    node.label = label;
+                    self.update_editor(cx, |editor| editor.submit([Change::UpdateNode { node }]));
+                }
+            }
             if session.added
                 && session.input.source(cx).trim().is_empty()
                 && let Some(id) = session.node_id()
@@ -394,7 +454,7 @@ impl CanvasView {
                     self.update_editor(cx, |editor| editor.submit([Change::UpdateNode { node }]));
                 }
             }
-            Target::Edge(_) => {}
+            Target::Name(_) | Target::Edge(_) => {}
         }
         self.editor.group = None;
         window.focus(&self.focus, cx);
@@ -420,7 +480,7 @@ impl CanvasView {
                 let node = self.editor.canvas().node(id)?;
                 (node.x, node.y + node.height)
             }
-            Target::Edge(_) => return None,
+            Target::Name(_) | Target::Edge(_) => return None,
         };
         let origin = self
             .viewport
