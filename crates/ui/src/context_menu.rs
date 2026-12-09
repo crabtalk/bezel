@@ -84,6 +84,9 @@ struct Open<V, K> {
     on_choose: OnChoose<V>,
     focus: FocusHandle,
     back: Option<FocusHandle>,
+    /// The placeholder of the query field over the rows, where they are
+    /// searched — see [`ContextMenu::search`].
+    search: Option<SharedString>,
 }
 
 /// A view's menu: closed, or open with its rows and what choosing one does.
@@ -123,6 +126,7 @@ impl<V: 'static, K: PartialEq + 'static> ContextMenu<V, K> {
             on_choose: Rc::new(on_choose),
             focus,
             back,
+            search: None,
         });
         cx.notify();
     }
@@ -148,6 +152,16 @@ impl<V: 'static, K: PartialEq + 'static> ContextMenu<V, K> {
         }
         let (items, on_choose) = build(view, window, cx);
         slot(view).open(key, place, items, on_choose, window, cx);
+    }
+
+    /// Put a query field showing `placeholder` over the open menu's rows: what
+    /// is typed narrows them, ranked, and the arrows and enter walk what it
+    /// leaves. Rows marked [`Item::pinned`] stay. No-ops while no menu is
+    /// open.
+    pub fn search(&mut self, placeholder: impl Into<SharedString>) {
+        if let Some(open) = self.0.open_mut() {
+            open.search = Some(placeholder.into());
+        }
     }
 
     /// Note, from a trigger's press, whether the menu `key` is on screen. The
@@ -241,11 +255,12 @@ impl<V: 'static, K: PartialEq + 'static> ContextMenu<V, K> {
         let open = self.0.get()?;
         let theme = Theme::of(cx).clone();
         let choose = open.on_choose.clone();
-        let card = menu::card(
+        let card = menu::searchable_card(
             &theme,
             id,
             &open.items,
             &open.cursor,
+            open.search.as_ref(),
             self.0.closing_since(),
             window,
             cx,
