@@ -1,7 +1,7 @@
 //! Typing, deletion, block splits, indent and text size.
 
 use super::*;
-use crate::AppExt as _;
+use crate::{AppExt as _, MentionInsertion};
 
 impl Editor {
     /// Replace whatever is selected with `text`, applying a markdown prefix if
@@ -132,8 +132,7 @@ impl Editor {
         }
     }
 
-    /// Replace the trigger and query with a chip linking the row at `ix`, or the live
-    /// one, and a space after it.
+    /// Confirm the row at `ix`, or the highlighted row if no index was given.
     pub(super) fn confirm_mention(&mut self, ix: Option<usize>, cx: &mut Context<Self>) -> bool {
         let Some(menu) = self.mention.take() else {
             return false;
@@ -143,18 +142,21 @@ impl Editor {
             return true;
         };
         let (at, caret) = (menu.at, self.cursor());
-        let chip = Text {
-            text: format!("{} ", row.url),
-            marks: vec![markdown::MarkSpan {
-                range: 0..row.url.len(),
-                mark: markdown::Mark::Mention {
-                    url: row.url.clone(),
-                    form: markdown::Form::Chip,
-                },
-            }],
+        let inserted = match row.insertion {
+            MentionInsertion::Chip(url) => Text {
+                text: format!("{url} "),
+                marks: vec![markdown::MarkSpan {
+                    range: 0..url.len(),
+                    mark: markdown::Mark::Mention {
+                        url,
+                        form: markdown::Form::Chip,
+                    },
+                }],
+            },
+            MentionInsertion::Text(text) => Text::plain(text),
         };
         self.edit(EditKind::Insert, cx, |this| {
-            let splice = this.doc.edit().replace(Selection::new(at, caret), chip);
+            let splice = this.doc.edit().replace(Selection::new(at, caret), inserted);
             this.selection = Selection::at(splice.caret.clamp(&this.doc));
             vec![Delta::Spliced(splice)]
         });

@@ -1,17 +1,15 @@
-//! The mention menu: entries an app offers, linked inline as chips.
+//! The mention menu: entries an app offers for inline insertion.
 //!
 //! The app installs a [`MentionSource`] per trigger character with
 //! [`crate::AppExt::set_mention_source`]; with none installed no character
 //! opens a menu. The editor keeps focus while it is open and the query is the
 //! text typed after the trigger, the way the slash menu works. Picking a row
-//! replaces the trigger and query with a [`markdown::Mark::Mention`] chip
-//! linking its URL.
+//! replaces the trigger and query with the row's insertion.
 
 use gpui::{App, Global, SharedString};
 use icons::Icon;
-use ui::menu::{self, Item};
-
 use markdown::Cursor;
+use ui::menu::{self, Item};
 
 /// One row of the mention menu.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -19,8 +17,28 @@ pub struct Mention {
     pub icon: Option<Icon>,
     pub label: SharedString,
     pub description: Option<SharedString>,
-    /// What the chip links.
-    pub url: String,
+    pub insertion: MentionInsertion,
+}
+
+impl Mention {
+    /// A row that inserts a chip linking the given URL.
+    pub fn new(label: impl Into<SharedString>, url: impl Into<String>) -> Self {
+        Self {
+            icon: None,
+            label: label.into(),
+            description: None,
+            insertion: MentionInsertion::Chip(url.into()),
+        }
+    }
+}
+
+/// What replaces the trigger and query when a mention row is confirmed.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MentionInsertion {
+    /// A linked chip followed by a space.
+    Chip(String),
+    /// Text inserted verbatim, with no added space.
+    Text(String),
 }
 
 /// The rows for what has been typed after the trigger, best first. Asked at

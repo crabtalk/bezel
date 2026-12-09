@@ -38,6 +38,7 @@ cx.subscribe(&editor, |_, editor, event, cx| {
 | `with_base` | the directory relative image paths resolve against |
 | `AppExt::set_slash_items`, `set_block_menu_items`, `set_handles` | the slash menu, the block menu and the handle glyphs |
 | `AppExt::set_mention_source`, `Chrome::mention` | mention menus opened by a trigger character |
+| `Mention::new`, `MentionInsertion::Text` | menu rows that insert a linked chip or plain text |
 | `Document::set_anchors`, `EditorEvent::AnchorActivated` | comment ranges that follow edits |
 | `keys::bindings`, `CONTEXT` | a keymap of your own |
 
