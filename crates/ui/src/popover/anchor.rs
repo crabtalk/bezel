@@ -343,13 +343,45 @@ pub fn anchored_menu_below_end(
         .into_any_element()
 }
 
-/// A floating menu at an explicit window position (context menus). Occludes
-/// like [`anchored_menu`] so row clicks never reach elements underneath.
+/// The preferred corner of a menu placed at a window point.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum MenuCorner {
+    TopLeft,
+    TopRight,
+    BottomLeft,
+    BottomRight,
+}
+
+impl From<MenuCorner> for Anchor {
+    fn from(corner: MenuCorner) -> Self {
+        match corner {
+            MenuCorner::TopLeft => Self::TopLeft,
+            MenuCorner::TopRight => Self::TopRight,
+            MenuCorner::BottomLeft => Self::BottomLeft,
+            MenuCorner::BottomRight => Self::BottomRight,
+        }
+    }
+}
+
+/// [`menu_at_with_corner`] with the top-left corner as the preferred anchor.
 pub fn menu_at(
     id: impl Into<SharedString>,
     position: Point<Pixels>,
     content: AnyElement,
     closing: Option<web_time::Instant>,
 ) -> AnyElement {
-    menu_layer(id, content, closing, Anchor::TopLeft, Some(position), 0.0)
+    menu_at_with_corner(id, position, MenuCorner::TopLeft, content, closing)
+}
+
+/// Float a menu with the chosen corner at a point in window coordinates.
+/// The menu flips vertically when it cannot fit on the preferred side and
+/// there is more room on the other side. It blocks the mouse in its bounds.
+pub fn menu_at_with_corner(
+    id: impl Into<SharedString>,
+    position: Point<Pixels>,
+    corner: MenuCorner,
+    content: AnyElement,
+    closing: Option<web_time::Instant>,
+) -> AnyElement {
+    menu_layer(id, content, closing, corner.into(), Some(position), 0.0)
 }

@@ -29,7 +29,8 @@ popover::menu_trigger(div().id("sort").relative().child("Sort"), |v: &mut Self| 
 
 | call | what it decides |
 | --- | --- |
-| `anchored_menu_below`, `_above`, `_below_end`, `_above_end`, `menu_at` | which side of the trigger, or which window point, the card hangs from |
+| `anchored_menu_below`, `_above`, `_below_end`, `_above_end` | which edge of the trigger the card hangs from |
+| `menu_at`, `menu_at_with_corner` | the anchor in window coordinates, with a top-left default or an explicit `MenuCorner` |
 | `menu::card`, `menu::Cursor`, `menu::Hit` | a card painted from `Item`s, with submenus and one cursor for pointer and keys |
 | `Item::with_long_description`, `with_tooltip` | a clipped second line, and the hover text that holds all of it |
 | `Item::with_keystroke`, `with_shortcut`, `checked`, `disabled` | what a row prints and whether it can be chosen |
