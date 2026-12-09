@@ -1,5 +1,22 @@
 [
   {
+    "version": "0.2.37",
+    "date": "2026-12-09",
+    "summary": "Mention rows can insert plain text, hover layers block the mouse beneath them, and menus placed at a window point can choose their anchor corner.",
+    "new": [
+      "`Mention::new(label, url)` creates a linked chip row. Use `MentionInsertion::Text(text)` to replace the trigger and query with verbatim text.",
+      "`TooltipExt::with_tooltip` and `HoverCardExt::with_hover_card` mount mouse-blocking overlays. `Tooltip::attach_text` and `HoverCard::attach_text` mount overlays for byte-indexed text triggers.",
+      "`popover::menu_at_with_corner` takes a `MenuCorner` for a window-position menu and flips vertically when the preferred side cannot fit and the other has more room. `menu_at` still prefers the top-left corner."
+    ],
+    "changed": [
+      "Breaking: `Mention::insertion` replaces `Mention::url`. Use `MentionInsertion::Chip(url)` for a linked row in a struct literal.",
+      "Workspace Clippy flags direct GPUI overlay builders and points to the corresponding Bezel layers."
+    ],
+    "fixed": [
+      "Hovering a Markdown link preview no longer highlights rows beneath it."
+    ]
+  },
+  {
     "version": "0.2.36",
     "date": "2026-12-08",
     "summary": "A document reports each change to its markdown as source edits numbered by revision and takes edits in that form as one undo step; a text field takes secrets and a trailing accessory; fields and default buttons match macOS's measured metrics.",
