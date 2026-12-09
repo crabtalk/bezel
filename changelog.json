@@ -6,7 +6,8 @@
     "new": [
       "`Mention::new(label, url)` creates a linked chip row. Use `MentionInsertion::Text(text)` to replace the trigger and query with verbatim text.",
       "`TooltipExt::with_tooltip` and `HoverCardExt::with_hover_card` mount mouse-blocking overlays. `Tooltip::attach_text` and `HoverCard::attach_text` mount overlays for byte-indexed text triggers.",
-      "`popover::menu_at_with_corner` takes a `MenuCorner` for a window-position menu and flips vertically when the preferred side cannot fit and the other has more room. `menu_at` still prefers the top-left corner."
+      "`popover::menu_at_with_corner` takes a `MenuCorner` for a window-position menu and flips vertically when the preferred side cannot fit and the other has more room. `menu_at` still prefers the top-left corner.",
+      "`table::CELL_X`: the horizontal padding every table cell takes on each side, for an app that sizes a column to its content."
     ],
     "changed": [
       "Breaking: `Mention::insertion` replaces `Mention::url`. Use `MentionInsertion::Chip(url)` for a linked row in a struct literal.",
