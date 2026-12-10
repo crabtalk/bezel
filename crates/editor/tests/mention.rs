@@ -1,28 +1,26 @@
 //! The mention menus over an app's mention sources.
 
-use editor::{AppExt as _, Chrome, Editor, Mention};
+use editor::{AppExt as _, Chrome, Editor, Mention, MentionInsertion};
 use gpui::{App, Entity, Focusable, TestAppContext, VisualTestContext, px, size};
 
 fn source(query: &str, _: &App) -> Vec<Mention> {
     [("Roadmap", "app://roadmap"), ("Release", "app://release")]
         .into_iter()
         .filter(|(label, _)| label.to_lowercase().starts_with(&query.to_lowercase()))
-        .map(|(label, url)| Mention {
-            icon: None,
-            label: label.into(),
-            description: None,
-            url: url.to_owned(),
-        })
+        .map(|(label, url)| Mention::new(label, url))
         .collect()
 }
 
 fn entries(query: &str, _: &App) -> Vec<Mention> {
-    vec![Mention {
-        icon: None,
-        label: format!("Entry {query}").into(),
-        description: None,
-        url: format!("app://entry/{query}"),
-    }]
+    vec![
+        Mention::new(format!("Entry {query}"), format!("app://entry/{query}")),
+        Mention {
+            icon: None,
+            label: "Insert as text".into(),
+            description: None,
+            insertion: MentionInsertion::Text(format!("#{query}!")),
+        },
+    ]
 }
 
 fn open(mention: bool, cx: &mut TestAppContext) -> (Entity<Editor>, VisualTestContext) {
@@ -96,6 +94,16 @@ fn each_trigger_opens_its_own_source(cx: &mut TestAppContext) {
         source_of(&editor, &mut cx),
         "see [app://entry/12](app://entry/12 \"chip\")"
     );
+}
+
+#[gpui::test]
+fn a_mention_row_can_insert_unlinked_text_verbatim(cx: &mut TestAppContext) {
+    let (editor, mut cx) = open(true, cx);
+    cx.simulate_input("see #12");
+    cx.run_until_parked();
+    cx.simulate_keystrokes("down enter");
+    cx.simulate_input("done");
+    assert_eq!(source_of(&editor, &mut cx), "see #12!done");
 }
 
 #[gpui::test]

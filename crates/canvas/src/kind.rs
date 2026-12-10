@@ -67,8 +67,7 @@ pub enum Chrome {
     Outline,
     /// Nothing.
     Bare,
-    /// Bordered and washed in the node's colour, a label free to sit above —
-    /// a group.
+    /// Bordered and washed in the node's colour: a group.
     Frame,
 }
 
@@ -169,6 +168,8 @@ pub type Controls = Rc<dyn Fn(&Node, &Card, &mut Window, &mut App) -> Option<Any
 /// A node's content. See [`text_style`] and [`chrome`].
 pub type Paint = Rc<dyn Fn(&Node, Look, &mut Window, &mut App) -> AnyElement>;
 pub type PrepareExport = Rc<dyn Fn(&Node, &mut App) -> Task<Result<Paint, String>>>;
+/// A node's name, where it has one.
+pub type Name = Rc<dyn Fn(&Node) -> Option<String>>;
 pub type Read = Rc<dyn Fn(&Node) -> String>;
 pub type Write = Rc<dyn Fn(&mut Node, String)>;
 pub type OpenHandler = Rc<dyn Fn(&Node, &mut App)>;
@@ -331,6 +332,9 @@ pub struct Kind {
     pub controls: Option<Controls>,
     /// What a double-click does in place of editing.
     pub open: Option<Open>,
+    /// Its nodes' name, drawn above them by the canvas. Renaming one writes
+    /// its `label`.
+    pub name: Option<Name>,
 }
 
 impl Kind {
@@ -354,6 +358,7 @@ impl Kind {
             render: Rc::new(render),
             controls: None,
             open: None,
+            name: None,
         }
     }
 
@@ -377,6 +382,19 @@ impl Kind {
     /// Marks a renderer that paints entirely through GPUI.
     pub fn exportable(mut self) -> Self {
         self.exportable = true;
+        self
+    }
+
+    /// Draw each node's `label` above it as its name, and rename it there.
+    /// With no edit field, `f2` and a double-click rename it too.
+    pub fn named(self) -> Self {
+        self.named_by(|node| node.label.clone())
+    }
+
+    /// [`Self::named`], with the name `name` reads: a node's `label`, or what
+    /// stands in for it.
+    pub fn named_by(mut self, name: impl Fn(&Node) -> Option<String> + 'static) -> Self {
+        self.name = Some(Rc::new(name));
         self
     }
 
@@ -779,44 +797,14 @@ fn group_under(root: Option<Rc<Path>>) -> Kind {
                 };
                 img(image).size_full().object_fit(fit).into_any_element()
             });
-        let title = node.label.clone().unwrap_or_default();
         chrome(Chrome::Frame, node, zoom, cx)
             .relative()
             .children(backdrop)
-            .when(look.editor.is_none() && !title.is_empty(), |d| {
-                d.child(
-                    div()
-                        .text_style_at(TextStyle::Callout, zoom)
-                        .w(px(node.width as f32 * zoom))
-                        .text_ellipsis()
-                        .absolute()
-                        .left_0()
-                        .bottom(px(node.height as f32 * zoom))
-                        .pb(px(4.0 * zoom))
-                        .text_color(Theme::of(cx).text_muted)
-                        .child(title),
-                )
-            })
-            .children(look.editor.map(|editor| {
-                div()
-                    .absolute()
-                    .left_0()
-                    .bottom(px(node.height as f32 * zoom))
-                    .w(px(node.width as f32 * zoom))
-                    .pb(px(4. * zoom))
-                    .child(editor)
-            }))
             .into_any_element()
     })
     .exportable()
     .holds()
-    .edit(
-        Field::new(
-            |node| node.label.clone().unwrap_or_default(),
-            |node, label| node.label = Some(label),
-        )
-        .with_control(|_| Control::Name),
-    )
+    .named()
 }
 
 /// `path` under `root`, or as it is when absolute.

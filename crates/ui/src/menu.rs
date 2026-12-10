@@ -16,7 +16,7 @@ use crate::{
     input::{FieldEvent, TextField},
     keys, popover, scroll,
     surface::Control,
-    tooltip::Tooltip,
+    tooltip::{Tooltip, TooltipExt as _},
 };
 use gpui::{
     Action, App, Axis, Context, Entity, Focusable as _, Global, KeyBinding, MouseDownEvent, Pixels,
@@ -208,6 +208,9 @@ pub enum Item {
         /// The choice the menu is currently on, marked with a trailing check.
         checked: bool,
         enabled: bool,
+        /// Stays on show, first, whatever a searchable panel's query is — see
+        /// [`Item::pinned`].
+        pinned: bool,
     },
     /// A row that drops a menu of its own, the way a SwiftUI `Menu` nests
     /// inside a `Menu`. It carries no accelerator and nothing to check: the
@@ -268,6 +271,7 @@ impl Item {
             keystroke: None,
             checked: false,
             enabled: true,
+            pinned: false,
         }
     }
 
@@ -412,6 +416,20 @@ impl Item {
             Some(keystroke) => self.with_keystroke(keystroke),
             None => self,
         }
+    }
+
+    /// Keep the row on show, ahead of the matches, whatever a searchable
+    /// panel's query is: an action that stands apart from the rows being
+    /// searched. No-ops on anything but an action row.
+    pub fn pinned(mut self) -> Self {
+        if let Item::Action { pinned, .. } = &mut self {
+            *pinned = true;
+        }
+        self
+    }
+
+    fn is_pinned(&self) -> bool {
+        matches!(self, Item::Action { pinned: true, .. })
     }
 
     /// Takes the flag, because what a menu is on is decided per render. No-ops
@@ -827,6 +845,23 @@ pub fn card<V: 'static>(
     cx: &mut Context<V>,
     on: impl Fn(&mut V, Hit, &mut Window, &mut Context<V>) + 'static,
 ) -> gpui::Div {
+    searchable_card(theme, id, items, cursor, None, closing, window, cx, on)
+}
+
+/// [`card`] whose root panel opens with a query field showing `search` as its
+/// placeholder, as a [`Item::searchable`] submenu does. `None` is [`card`].
+#[allow(clippy::too_many_arguments)]
+pub fn searchable_card<V: 'static>(
+    theme: &Theme,
+    id: impl Into<SharedString>,
+    items: &[Item],
+    cursor: &Cursor,
+    search: Option<&SharedString>,
+    closing: Option<web_time::Instant>,
+    window: &mut Window,
+    cx: &mut Context<V>,
+    on: impl Fn(&mut V, Hit, &mut Window, &mut Context<V>) + 'static,
+) -> gpui::Div {
     let tree = Tree {
         id: id.into(),
         closing,
@@ -835,7 +870,7 @@ pub fn card<V: 'static>(
         chain: popover::Chain::default(),
         on: Rc::new(on),
     };
-    tree.panel(theme, items, cursor, &[], None, window, cx)
+    tree.panel(theme, items, cursor, &[], search, window, cx)
 }
 
 /// A searchable panel's query: its field, and whether it has been focused
@@ -905,10 +940,11 @@ impl<V: 'static> Tree<V> {
             (0..items.len()).collect()
         } else {
             let words: Vec<String> = items.iter().map(Item::keywords).collect();
-            popover::filter_indices(&text, &words)
+            let pinned = (0..items.len()).filter(|&row| items[row].is_pinned());
+            let found = popover::filter_indices(&text, &words)
                 .into_iter()
-                .filter(|&row| items[row].selectable())
-                .collect()
+                .filter(|&row| items[row].selectable() && !items[row].is_pinned());
+            pinned.chain(found).collect()
         };
         // Only a change of live row or of the viewport's size scrolls: a wheel
         // that carried the live row out of view is left where it put it. gpui
@@ -1008,7 +1044,7 @@ impl<V: 'static> Tree<V> {
                     .aria_label(label.clone())
                     .debug_selector(move || selector);
                 let row = row.when_some(hint, |row, hint| {
-                    row.tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
+                    row.with_tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
                 });
                 row.when(indent > 0, |row| {
                     row.pl(px(popover::MENU_ROW_INSET) + step * indent as f32)

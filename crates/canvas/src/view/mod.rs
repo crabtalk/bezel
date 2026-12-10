@@ -48,6 +48,7 @@ mod edge_paths;
 mod editing;
 mod geometry;
 mod labels;
+mod names;
 mod paint;
 mod pointer;
 
@@ -300,7 +301,7 @@ impl CanvasView {
             .editing
             .as_ref()
             .is_some_and(|session| match &session.target {
-                Target::Node(id) => canvas.node(id).is_none(),
+                Target::Node(id) | Target::Name(id) => canvas.node(id).is_none(),
                 Target::Edge(id) => canvas.edge(id).is_none(),
                 Target::New { .. } => false,
             });
@@ -466,6 +467,7 @@ impl Render for CanvasView {
             })
             .collect();
         let labels = self.labels(&theme, window, cx);
+        let names = self.names(&theme, cx);
         let edge_handles = self.edge_handles(&theme, cx);
         let marquee = match self.sketch() {
             Some(Sketch::Box { from, to }) => {
@@ -529,11 +531,9 @@ impl Render for CanvasView {
             .on_action(cx.listener(|this, _: &keys::Cut, _, cx| this.cut(cx)))
             .on_action(cx.listener(|this, _: &keys::Paste, _, cx| this.paste(cx)))
             .on_action(command::<keys::Duplicate>(cx, CanvasEditor::duplicate))
-            .on_action(
-                cx.listener(|this, _: &keys::StopEditing, window, cx| {
-                    this.stop_editing(window, cx)
-                }),
-            )
+            .on_action(cx.listener(|this, _: &keys::StopEditing, window, cx| {
+                this.cancel_editing(window, cx)
+            }))
             .on_action(command::<keys::SelectLeft>(cx, |e| {
                 e.select_toward(Arrow::Left)
             }))
@@ -605,6 +605,7 @@ impl Render for CanvasView {
             .child(edges)
             .children(labels)
             .children(nodes)
+            .children(names)
             .children(edge_handles)
             .children(marquee)
             .children(prompt)

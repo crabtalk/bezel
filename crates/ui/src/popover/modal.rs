@@ -71,28 +71,22 @@ pub(super) fn modal_with(
     let id = id.into();
     let card =
         crate::surface::popover(id.clone(), corner_radius, move |_, _, _| card).into_any_element();
-    gpui::deferred(
-        gpui::anchored()
-            .position(gpui::point(px(0.0), px(0.0)))
-            .child(
-                div()
-                    .occlude()
-                    .w(viewport.width)
-                    .h(viewport.height)
-                    .bg(scrim_alpha(scrim))
-                    .flex()
-                    .items_center()
-                    .justify_center()
-                    // A press hit-tested onto the scrim: the card occludes it,
-                    // and so does a menu the card opens, which draws on a layer
-                    // above and may reach past the card's edge.
-                    .on_any_mouse_down(on_dismiss)
-                    .child(crate::cover::cover())
-                    .child(motion::dialog_in(id, div().occlude().child(card))),
-            ),
+    layer(
+        div()
+            .occlude()
+            .w(viewport.width)
+            .h(viewport.height)
+            .bg(scrim_alpha(scrim))
+            .flex()
+            .items_center()
+            .justify_center()
+            // A press hit-tested onto the scrim: the card occludes it,
+            // and so does a menu the card opens, which draws on a layer
+            // above and may reach past the card's edge.
+            .on_any_mouse_down(on_dismiss)
+            .child(crate::cover::cover())
+            .child(motion::dialog_in(id, div().occlude().child(card))),
     )
-    .priority(MODAL_LAYER)
-    .into_any_element()
 }
 
 // ---------------------------------------------------------------------------
@@ -238,21 +232,26 @@ pub fn sheet(
             .into_any_element()
     };
 
+    layer(
+        div()
+            .id(SharedString::from(format!("{id}-scrim")))
+            .occlude()
+            .relative()
+            .w(viewport.width)
+            .h(viewport.height)
+            .bg(scrim_alpha(0.6 * (1.0 - exit.unwrap_or(0.0))))
+            .on_click(on_dismiss)
+            .child(crate::cover::cover())
+            .child(panel),
+    )
+}
+
+#[allow(clippy::disallowed_methods)]
+fn layer(content: impl IntoElement) -> AnyElement {
     gpui::deferred(
         gpui::anchored()
             .position(gpui::point(px(0.0), px(0.0)))
-            .child(
-                div()
-                    .id(SharedString::from(format!("{id}-scrim")))
-                    .occlude()
-                    .relative()
-                    .w(viewport.width)
-                    .h(viewport.height)
-                    .bg(scrim_alpha(0.6 * (1.0 - exit.unwrap_or(0.0))))
-                    .on_click(on_dismiss)
-                    .child(crate::cover::cover())
-                    .child(panel),
-            ),
+            .child(content),
     )
     .priority(MODAL_LAYER)
     .into_any_element()

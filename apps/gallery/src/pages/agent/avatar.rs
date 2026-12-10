@@ -24,7 +24,7 @@ use theme::{TextStyle, Theme, Typeset};
 use ui::{
     focus,
     scroll::{self, Axes, TransientState},
-    tooltip::Tooltip,
+    tooltip::{Tooltip, TooltipExt as _},
     widgets::{self, ButtonStyle, Buttons, Controls, SliderDrag},
 };
 
@@ -198,7 +198,7 @@ fn cell(
                 .text_color(if lit { theme.text } else { theme.text_faint })
                 .child(label.into()),
         )
-        .tooltip(move |window, cx| Tooltip::text(code.clone(), window, cx))
+        .with_tooltip(move |window, cx| Tooltip::text(code.clone(), window, cx))
 }
 
 /// The foundation's colored tokens, which is where a face's color comes from.

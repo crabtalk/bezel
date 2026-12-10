@@ -450,26 +450,3 @@ pub fn hover_bookmark(link: crate::Link<'_>, cx: &App) -> AnyElement {
         .child(card)
         .into_any_element()
 }
-
-/// A link's hover card: whatever [`crate::Links::hover`] answers.
-pub(super) struct HoverCard {
-    url: String,
-    base: Option<std::path::PathBuf>,
-}
-
-impl HoverCard {
-    pub(super) fn view(url: &str, base: Option<std::path::PathBuf>, cx: &mut App) -> gpui::AnyView {
-        cx.new(|_| Self {
-            url: url.to_string(),
-            base,
-        })
-        .into()
-    }
-}
-
-impl Render for HoverCard {
-    fn render(&mut self, window: &mut Window, cx: &mut gpui::Context<Self>) -> impl IntoElement {
-        let link = crate::Link::new(&self.url, self.base.as_deref());
-        div().children(crate::app::link::hover(link, window, cx))
-    }
-}

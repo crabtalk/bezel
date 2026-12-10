@@ -38,7 +38,7 @@ pub use editor::{
 pub use handles::Handles;
 pub use history::{DEFAULT_UNDO_LIMIT, EditKind, History, Run, Step};
 pub use layout::Layout;
-pub use mention::{Mention, MentionSource};
+pub use mention::{Mention, MentionInsertion, MentionSource};
 pub use paste::{PasteContent, PasteContext, PasteHandler};
 pub use slash::{SlashAction, SlashAt, SlashItem, SlashRow, SlashRun, defaults as slash_defaults};
 pub use text_size::TextSize;

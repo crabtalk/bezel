@@ -23,9 +23,9 @@ use std::{cell::Cell, rc::Rc};
 use std::time::Duration;
 
 use gpui::{
-    App, ElementId, InteractiveElement as _, IntoElement, MouseButton, MouseDownEvent,
-    MouseMoveEvent, MouseUpEvent, ParentElement as _, Pixels, Point, SharedString, Styled as _,
-    Window, div,
+    AnyElement, AnyView, App, AppContext as _, Context, ElementId, InteractiveElement as _,
+    IntoElement, MouseButton, MouseDownEvent, MouseMoveEvent, MouseUpEvent, ParentElement as _,
+    Pixels, Point, Render, SharedString, Styled as _, Window, div,
 };
 use motion::Painter;
 
@@ -138,10 +138,8 @@ impl Floating {
 /// a wheel over a box that scrolls moves the page as well. Only a hitbox that
 /// blocks the mouse (gpui's `occlude`) ends the walk.
 ///
-/// That is what this is: `absolute` and occluding, for a control the app floats
-/// over its own content — a composer band, a heading held over a list, the
-/// scrim a dialog is asked over. [`crate::popover`]'s layers do the same for
-/// menus, and [`panel`] is this plus a drag.
+/// Every bezel layer over a page blocks the mouse in its bounds, including
+/// [`crate::popover`], [`crate::hover_card`] and [`crate::tooltip`].
 ///
 /// ```ignore
 /// floating::layer("composer").bottom(px(16.0)).left_0().right_0().child(composer)
@@ -152,6 +150,29 @@ impl Floating {
 /// put the layer around each card rather than around the group.
 pub fn layer(id: impl Into<ElementId>) -> gpui::Stateful<gpui::Div> {
     div().id(id).absolute().occlude()
+}
+
+type HoverContent = dyn Fn(&mut Window, &mut App) -> Option<AnyElement>;
+
+pub(crate) struct HoverLayer(Box<HoverContent>);
+
+impl HoverLayer {
+    pub(crate) fn with_view(view: AnyView, cx: &mut App) -> AnyView {
+        Self::with_content(move |_, _| Some(view.clone().into_any_element()), cx)
+    }
+
+    pub(crate) fn with_content(
+        render: impl Fn(&mut Window, &mut App) -> Option<AnyElement> + 'static,
+        cx: &mut App,
+    ) -> AnyView {
+        cx.new(|_| Self(Box::new(render))).into()
+    }
+}
+
+impl Render for HoverLayer {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div().occlude().children((self.0)(window, cx))
+    }
 }
 
 /// The panel: `child` floating where `state` left it, or at `home` until it is

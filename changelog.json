@@ -1,5 +1,27 @@
 [
   {
+    "version": "0.2.37",
+    "date": "2026-12-09",
+    "summary": "Mention rows can insert plain text, hover layers block the mouse beneath them, and menus placed at a window point can choose their anchor corner.",
+    "new": [
+      "`Mention::new(label, url)` creates a linked chip row. Use `MentionInsertion::Text(text)` to replace the trigger and query with verbatim text.",
+      "`TooltipExt::with_tooltip` and `HoverCardExt::with_hover_card` mount mouse-blocking overlays. `Tooltip::attach_text` and `HoverCard::attach_text` mount overlays for byte-indexed text triggers.",
+      "`popover::menu_at_with_corner` takes a `MenuCorner` for a window-position menu and flips vertically when the preferred side cannot fit and the other has more room. `menu_at` still prefers the top-left corner.",
+      "`table::CELL_X`: the horizontal padding every table cell takes on each side, for an app that sizes a column to its content.",
+      "`ContextMenu::search(placeholder)` puts a query field over an open menu's rows, as a searchable submenu has: what is typed narrows and ranks them, and the arrows and enter walk what it leaves. `menu::searchable_card` is the same for a card drawn directly.",
+      "`Item::pinned` keeps an action row on show, ahead of the matches, whatever a searchable panel's query is.",
+      "`Kind::named` draws each node's `label` above it as its name, and `Kind::named_by` the name a function reads of the node, on a layer over every node: 4px above, cut to its width, constant on screen down to the zoom `Style::name_most` sets and shrinking with the canvas below it, and left out where another node covers it. A double-click on the name renames it in place, as `f2` and a double-click on the node do for a named kind with no edit field, and `CanvasView::edit_name` does for a host; the name lands once, on return or a click away, and escape drops it. `Style::name_gap` sets the space."
+    ],
+    "changed": [
+      "Breaking: `Mention::insertion` replaces `Mention::url`. Use `MentionInsertion::Chip(url)` for a linked row in a struct literal.",
+      "Workspace Clippy flags direct GPUI overlay builders and points to the corresponding Bezel layers.",
+      "Breaking: the group kind is named and has no edit field; its label paints on the canvas's name layer at screen size rather than inside the group, scaled with the canvas."
+    ],
+    "fixed": [
+      "Hovering a Markdown link preview no longer highlights rows beneath it."
+    ]
+  },
+  {
     "version": "0.2.36",
     "date": "2026-12-08",
     "summary": "A document reports each change to its markdown as source edits numbered by revision and takes edits in that form as one undo step; a text field takes secrets and a trailing accessory; fields and default buttons match macOS's measured metrics.",

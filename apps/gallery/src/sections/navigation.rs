@@ -1,5 +1,5 @@
 use crate::*;
-use ui::{AppExt as _, split::Split};
+use ui::{AppExt as _, hover_card::HoverCardExt as _, split::Split, tooltip::TooltipExt as _};
 
 impl Gallery {
     pub(crate) fn navigation(
@@ -22,7 +22,7 @@ impl Gallery {
                     row().child(
                         div()
                             .id("tip")
-                            .tooltip(|window, cx| {
+                            .with_tooltip(|window, cx| {
                                 Tooltip::with_keystroke(
                                     "Copy path",
                                     keys::printed("secondary-c", cx),
@@ -48,7 +48,7 @@ impl Gallery {
                     row().child(
                         div()
                             .id("hover-card")
-                            .hoverable_tooltip(|window, cx| {
+                            .with_hover_card(|window, cx| {
                                 HoverCard::person(
                                     "TC",
                                     "clearloop",
@@ -218,7 +218,7 @@ impl Gallery {
                                 .ghost("strip-add")
                                 .flex_none()
                                 .p(px(4.0))
-                                .tooltip(|window, cx| Tooltip::text("Open a tab", window, cx))
+                                .with_tooltip(|window, cx| Tooltip::text("Open a tab", window, cx))
                                 .child(
                                     icons::icon(icons::glyph::Plus)
                                         .size(px(14.0))
@@ -240,7 +240,7 @@ impl Gallery {
                                 .ghost(SharedString::from(format!("strip-cycle-{step}")))
                                 .flex_none()
                                 .p(px(4.0))
-                                .tooltip(move |window, cx| {
+                                .with_tooltip(move |window, cx| {
                                     Tooltip::text(
                                         match step {
                                             1 => "Next tab",

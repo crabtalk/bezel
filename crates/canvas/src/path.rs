@@ -29,6 +29,22 @@ impl Rect {
         }
     }
 
+    /// Whether the two boxes share any area.
+    pub fn meets(self, other: Rect) -> bool {
+        self.x < other.x + other.w
+            && other.x < self.x + self.w
+            && self.y < other.y + other.h
+            && other.y < self.y + self.h
+    }
+
+    /// Whether `other` lies wholly inside this box.
+    pub fn holds(self, other: Rect) -> bool {
+        self.x <= other.x
+            && self.y <= other.y
+            && self.x + self.w >= other.x + other.w
+            && self.y + self.h >= other.y + other.h
+    }
+
     /// Where a side sits, and the way out of the box there.
     pub fn anchor(self, side: Side) -> Anchor {
         match side {

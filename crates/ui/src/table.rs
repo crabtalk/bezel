@@ -109,7 +109,7 @@ pub fn next_sort(current: Option<Sort>, column: usize) -> Sort {
 
 /// Horizontal padding on every cell, header and body alike — the one number
 /// that has to agree for columns to line up.
-const CELL_X: f32 = 12.0;
+pub const CELL_X: f32 = 12.0;
 
 /// The frame. Clipped, so a row's hover wash cannot square off the corners.
 pub fn table(theme: &Theme) -> gpui::Div {
