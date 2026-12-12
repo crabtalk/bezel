@@ -1,5 +1,21 @@
 [
   {
+    "version": "0.3.0",
+    "date": "2026-12-12",
+    "summary": "Bezel builds on bezel-gpui 0.4, published from crabtalk/gpui, and the macOS browser shows its page as a GPUI native view.",
+    "new": [
+      "`browser::Viewport`: the size a page lays out at, whatever size it is shown at, built with `Viewport::try_from(size)`."
+    ],
+    "changed": [
+      "Breaking: Bezel depends on `bezel-gpui` 0.4, published from crabtalk/gpui, in place of 0.3 from the Zed fork. `App::open_window` returns a `Task` of the window's handle: detach it, or await it for the handle. `gpui::actions!` names `::gpui`, so a crate that declares actions depends on `bezel-gpui` itself under the name `gpui`. `WindowOptions::window_background_blur` takes an `Option<f64>`.",
+      "Breaking: `Presentation::viewport` is a `browser::Viewport` in place of `gpui::native_view::Viewport`.",
+      "On macOS a browser page is a GPUI `NativeView`: keyboard input follows the page's focus handle, and a presentation without input passes the mouse to what is behind the page."
+    ],
+    "fixed": [
+      "`surface::Backdrop::painted` no longer reports a material's stand-in blur as a backdrop of its own."
+    ]
+  },
+  {
     "version": "0.2.37",
     "date": "2026-12-09",
     "summary": "Mention rows can insert plain text, hover layers block the mouse beneath them, and menus placed at a window point can choose their anchor corner.",
