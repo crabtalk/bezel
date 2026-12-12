@@ -1,10 +1,5 @@
-use crate::page::{Page, Present, Report, platform::State};
-use gpui::{
-    self, App, Bounds, Hitbox, Pixels, Window,
-    native_view::{NativeView, Viewport},
-};
-use objc2::rc::Weak;
-use objc2_app_kit::NSView;
+use crate::page::{Page, Present, platform::State};
+use gpui::{self, AnyElement, App, Bounds, Hitbox, IntoElement as _, NativeView, Pixels, Window};
 use raw_window_handle::{
     AppKitWindowHandle, HandleError, HasWindowHandle, RawWindowHandle, WindowHandle,
 };
@@ -14,70 +9,52 @@ use wry::WebViewExtMacOS as _;
 impl Present for State {
     const COMPOSITED: bool = true;
 
+    fn available(&self, _window: &Window) -> bool {
+        true
+    }
+
+    fn element(&self, page: &Rc<Page>, window: &mut Window) -> Option<AnyElement> {
+        let scaler = self.scaler.get()?;
+        let handle = Window::window_handle(window);
+        let mut native = self.native.borrow_mut();
+        if native
+            .as_ref()
+            .is_none_or(|(shown_in, _)| *shown_in != handle)
+        {
+            // Dropping the last handle takes the scaler out of the old window.
+            native.take();
+            // SAFETY: the scaler is a live NSView in no hierarchy, and nothing
+            // here sets its frame, its visibility or its superview.
+            let view = unsafe {
+                NativeView::with_focus(NonNull::from(&**scaler).cast(), page.focus.clone(), window)
+            }
+            .inspect_err(|error| tracing::warn!(%error, "webview: attach"))
+            .ok()?;
+            *native = Some((handle, view));
+        }
+        let (_, view) = native.as_ref()?;
+        view.set_accepts_mouse(crate::host::Surface::accepts_input(&**page));
+        scaler.set_viewport(
+            page.presentation
+                .get()
+                .map(|presentation| *presentation.viewport),
+        );
+        Some(view.clone().into_any_element())
+    }
+
     fn paint(
         &self,
         page: &Rc<Page>,
         bounds: Bounds<Pixels>,
-        hitbox: &Hitbox,
-        owner: u64,
+        _hitbox: &Hitbox,
+        _owner: u64,
         window: &mut Window,
         cx: &mut App,
     ) {
-        let handle = Window::window_handle(window);
         if bounds.intersect(&window.content_mask().bounds).is_empty() {
-            if page.window.get() == Some(handle) {
-                page.park();
-            }
-            return;
-        }
-        if !window.native_surfaces.views {
-            tracing::warn!("live browser composition is unavailable on this backend");
-            return;
-        }
-        let Ok(RawWindowHandle::AppKit(root)) =
-            HasWindowHandle::window_handle(window).map(|handle| handle.as_raw())
-        else {
-            return;
-        };
-        // SAFETY: the GPUI window owns this main-thread view. The callback keeps only a zeroing weak reference.
-        let root = Weak::new(unsafe { root.ns_view.cast::<NSView>().as_ref() });
-        let viewport = match page.presentation.get() {
-            Some(presentation) => presentation.viewport,
-            None => match Viewport::try_from(bounds.size) {
-                Ok(viewport) => viewport,
-                Err(_) => return,
-            },
-        };
-        if page.view.get().is_none() {
-            self.root.view.replace(root);
-            self.root.window.set(Some(handle));
-            Page::request(
-                page,
-                Bounds::new(gpui::point(gpui::px(0.), gpui::px(0.)), *viewport),
-                window,
-                cx,
-            );
-            return;
-        }
-        if page.built().is_none() {
-            return;
-        }
-        let mut native = NativeView::new(page.clone(), viewport, page.input.clone());
-        native.presented = Some(Rc::new({
-            let page = page.clone();
-            move || {
-                if page.window.replace(Some(handle)) != Some(handle) {
-                    page.platform.parked();
-                    page.platform.root.view.replace(root.clone());
-                    page.platform.root.window.set(Some(handle));
-                    let _ = page.reports.try_send(Report::Presented(handle));
-                }
-                page.placed.set(Some(bounds));
-                page.owner.set(owner);
-            }
-        }));
-        if let Err(error) = window.paint_native_view(native, bounds, Some(&page.focus), hitbox) {
-            tracing::warn!(%error, "webview: present");
+            page.park();
+        } else {
+            Page::place(page, bounds, window, cx);
         }
     }
 }

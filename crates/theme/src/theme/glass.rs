@@ -140,7 +140,7 @@ impl Theme {
     pub fn window_options(&self) -> WindowOptions {
         WindowOptions {
             window_background: self.window_background_appearance(),
-            window_background_blur: self.window_blur.into(),
+            window_background_blur: Some(self.window_blur.into()),
             ..Default::default()
         }
     }

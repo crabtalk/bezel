@@ -4,8 +4,8 @@
 mod shell;
 
 use gpui::{
-    App, AppContext as _, Bounds, Menu, MenuItem, TitlebarOptions, WindowBounds, WindowOptions,
-    actions, point, px, size,
+    App, AppContext as _, Bounds, Menu, MenuItem, TaskExt as _, TitlebarOptions, WindowBounds,
+    WindowOptions, actions, point, px, size,
 };
 use shell::Shell;
 use theme::{Theme, appearance};
@@ -66,7 +66,7 @@ fn main() {
                     cx.new(|cx| Shell::new(url, window, cx))
                 },
             )
-            .unwrap();
+            .detach_and_log_err(cx);
             cx.activate(true);
         },
     );

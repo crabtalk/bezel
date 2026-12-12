@@ -9,7 +9,7 @@ use gallery::{
     ToggleFullScreen,
 };
 use gpui::{
-    App, AppContext as _, Bounds, KeyBinding, Menu, MenuItem, TitlebarOptions,
+    App, AppContext as _, Bounds, KeyBinding, Menu, MenuItem, TaskExt as _, TitlebarOptions,
     WindowBackgroundAppearance, WindowBounds, WindowDecorations, WindowOptions, point, px, size,
 };
 use theme::{Theme, appearance};
@@ -67,7 +67,7 @@ fn main() {
                 },
                 ..Default::default()
             },
-            |window, cx| {
+            move |window, cx| {
                 appearance::observe_window(window, cx).detach();
                 // The Automation page reads the window's controls.
                 window.request_a11y_tree(true);
@@ -85,7 +85,7 @@ fn main() {
                 gallery
             },
         )
-        .unwrap();
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

@@ -1,7 +1,7 @@
 use crate::{ConsoleMessage, DataStore, LoadState, Presentation, host::Surface};
 use gpui::{
-    AnyWindowHandle, App, Bounds, FocusHandle, Hitbox, Keystroke, Pixels, RenderImage, Window,
-    native_view::NativeViewState,
+    AnyElement, AnyWindowHandle, App, Bounds, FocusHandle, Hitbox, Keystroke, Pixels, RenderImage,
+    Window,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -22,10 +22,13 @@ pub(crate) type SnapshotDone = Box<dyn FnOnce(Result<Arc<RenderImage>, String>) 
 pub(crate) type PdfDone = Box<dyn FnOnce(Result<Vec<u8>, String>)>;
 
 pub(crate) trait Present {
-    fn available(&self, window: &Window) -> bool {
-        window.native_surfaces.views
+    fn available(&self, _window: &Window) -> bool {
+        false
     }
     const COMPOSITED: bool = false;
+    fn element(&self, _page: &Rc<Page>, _window: &mut Window) -> Option<AnyElement> {
+        None
+    }
     fn paint(
         &self,
         _page: &Rc<Page>,
@@ -41,6 +44,7 @@ pub(crate) trait Present {
 /// Sent from the page's callbacks to the view.
 #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
 pub(crate) enum Report {
+    #[cfg(target_os = "windows")]
     Pressed,
     #[cfg(target_os = "windows")]
     Frame,
@@ -51,8 +55,6 @@ pub(crate) enum Report {
     },
     #[cfg(target_os = "windows")]
     Failed(String),
-    #[cfg(target_os = "macos")]
-    Released(u64),
     #[cfg(target_os = "macos")]
     Presented(AnyWindowHandle),
     /// A gesture magnified the page; the level is read back from the page.
@@ -154,7 +156,6 @@ pub(crate) struct Page {
     /// Where the page last sat; `None` before the first paint and while parked.
     pub(crate) placed: Cell<Option<Bounds<Pixels>>>,
     pub(crate) presentation: Cell<Option<Presentation>>,
-    pub(crate) input: Rc<NativeViewState>,
     /// The window the page is in; `None` before the first paint.
     window: Cell<Option<AnyWindowHandle>>,
     owner: Cell<u64>,
@@ -179,8 +180,6 @@ impl Page {
         reports: async_channel::Sender<Report>,
         cx: &App,
     ) -> Self {
-        let input = Rc::new(NativeViewState::default());
-        input.enabled.set(true);
         Self {
             url: RefCell::new(url),
             user_agent: RefCell::new(None),
@@ -197,13 +196,12 @@ impl Page {
             building: Cell::new(false),
             placed: Cell::new(None),
             presentation: Cell::new(None),
-            input: input.clone(),
             window: Cell::new(None),
             owner: Cell::new(0),
             cover: RefCell::new(Cover::Off),
             dropped: RefCell::new(None),
             focus,
-            platform: platform::State::new(cx, input, reports.clone()),
+            platform: platform::State::new(cx, reports.clone()),
             reports,
         }
     }
@@ -227,6 +225,10 @@ impl Surface for Page {
         cx: &mut App,
     ) {
         this.platform.paint(this, bounds, hitbox, owner, window, cx);
+    }
+
+    fn element(this: &Rc<Self>, window: &mut Window, _cx: &mut App) -> Option<AnyElement> {
+        this.platform.element(this, window)
     }
 
     fn focus(&self) -> Option<&FocusHandle> {
@@ -294,46 +296,34 @@ impl Page {
 
 #[cfg(target_os = "macos")]
 impl Page {
-    /// Where a parked page waits. Hidden alone, a WKWebView stays registered as
-    /// a drag destination over its last rect and takes every drag that crosses
-    /// it.
-    const PARKED: f64 = -20_000.0;
-
     pub(crate) fn ready(&self) -> bool {
         self.view.get().is_some_and(Option::is_some)
     }
 
+    /// Records where the page shows in `window`, which composites it, and
+    /// asks for it to be built the first time.
     fn place(this: &Rc<Self>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         this.uncover();
-        let Some(view) = this.view.get() else {
-            Self::request(this, bounds, window, cx);
-            return;
-        };
-        let Some(view) = view else { return };
-        if this.window.get() != Some(window.window_handle()) {
-            this.give_keys();
-            this.platform.parked();
-            if !platform::reparent(view, window) {
-                return;
-            }
-            this.window.set(Some(window.window_handle()));
-            this.placed.set(None);
-        }
-        let placed = this.placed.get();
-        if placed == Some(bounds) {
+        if this.view.get().is_none() {
+            let size = this
+                .presentation
+                .get()
+                .map_or(bounds.size, |presentation| *presentation.viewport);
+            Self::request(this, Bounds::new(gpui::Point::default(), size), window, cx);
             return;
         }
-        let _ = view.set_bounds(rect(bounds));
-        let _ = view.set_visible(true);
+        if this.built().is_none() {
+            return;
+        }
+        let handle = window.window_handle();
+        if this.window.replace(Some(handle)) != Some(handle) {
+            let _ = this.reports.try_send(Report::Presented(handle));
+        }
         this.placed.set(Some(bounds));
-        if placed.is_none() && this.focus.is_focused(window) {
-            this.take_keys();
-        }
     }
 
     /// Builds the page in a task of its own, between gpui updates, and reports
-    /// [`Report::Built`] when it lands. The page is built hidden and shown by
-    /// the next [`Page::place`].
+    /// [`Report::Built`] when it lands.
     fn request(this: &Rc<Self>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
         if this.building.replace(true) {
             return;
@@ -571,48 +561,15 @@ impl Page {
             .is_some_and(|view| view.evaluate_script_with_callback(script, done).is_ok())
     }
 
-    pub(crate) fn take_keys(&self) {
-        let Some(view) = self.built() else {
-            return;
-        };
-        if Self::COMPOSITED || (self.placed.get().is_some() && !platform::closed(view)) {
-            self.platform.take_keys(view);
-        }
-    }
+    /// Keyboard input follows the page's focus handle, which gpui gives the
+    /// page's view while it is focused.
+    pub(crate) fn take_keys(&self) {}
 
-    /// Hands keyboard focus back to gpui's view if the page holds it.
-    pub(crate) fn give_keys(&self) {
-        if let Some(view) = self.built()
-            && (Self::COMPOSITED || self.holds_keys())
-        {
-            self.platform.give_keys(view);
-        }
-    }
+    pub(crate) fn give_keys(&self) {}
 
+    /// gpui hides the page's view in a frame that does not paint it.
     fn park(&self) {
-        let Some(view) = self.built() else {
-            return;
-        };
-        let Some(bounds) = self.placed.take() else {
-            return;
-        };
-        if Self::COMPOSITED {
-            self.platform.parked();
-            let _ = view.set_visible(false);
-            return;
-        }
-        self.give_keys();
-        self.platform.parked();
-        let _ = view.set_visible(false);
-        if platform::closed(view) {
-            return;
-        }
-        // At its own size, so the page does not lay out again for a viewport
-        // nobody sees.
-        let _ = view.set_bounds(wry::Rect {
-            position: wry::dpi::LogicalPosition::new(Self::PARKED, Self::PARKED).into(),
-            ..rect(bounds)
-        });
+        self.placed.set(None);
     }
 }
 

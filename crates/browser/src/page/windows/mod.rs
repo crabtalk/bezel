@@ -1,12 +1,10 @@
 use crate::{
-    DataStore, LoadState,
+    DataStore, LoadState, Viewport,
+    host::Surface as _,
     page::{Edit, Page, Present, Report, script},
 };
 use anyhow::{Context as _, Error, Result, ensure};
-use gpui::{
-    self, App, Bounds, ForegroundExecutor, Hitbox, Pixels, Window,
-    native_view::{NativeViewState, Viewport},
-};
+use gpui::{self, App, Bounds, ForegroundExecutor, Hitbox, Pixels, Window};
 use raw_window_handle::{HasWindowHandle, RawWindowHandle};
 use std::{
     cell::{Cell, RefCell},
@@ -114,11 +112,7 @@ pub(crate) struct State {
 }
 
 impl State {
-    pub(super) fn new(
-        cx: &App,
-        _input: Rc<NativeViewState>,
-        reports: async_channel::Sender<Report>,
-    ) -> Self {
+    pub(super) fn new(cx: &App, reports: async_channel::Sender<Report>) -> Self {
         Self {
             hosted: RefCell::new(None),
             starting: Cell::new(false),
@@ -504,8 +498,8 @@ impl Hosted {
             Z: 0.,
         })?;
         self.root.SetScale(Vector3 {
-            X: f32::from(bounds.size.width / viewport.width),
-            Y: f32::from(bounds.size.height / viewport.height),
+            X: bounds.size.width / viewport.width,
+            Y: bounds.size.height / viewport.height,
             Z: 1.,
         })?;
         if self.geometry != Some((viewport, scale)) {
@@ -571,7 +565,7 @@ impl Present for State {
         }
         page.sync_pointer_capture(hitbox, window);
         self.keys.watch(window);
-        if page.input.enabled.get() {
+        if page.accepts_input() {
             Page::install_input(page, hitbox, window);
             window.set_cursor_style(self.cursor(), hitbox);
         }
@@ -698,10 +692,10 @@ impl Page {
             }
             self.platform.reset();
             let _ = self.reports.try_send(Report::Built);
-        } else if let Some(hosted) = self.platform.hosted.borrow().as_ref() {
-            if let Err(error) = unsafe { hosted.web.Reload() } {
-                self.platform.fail(error);
-            }
+        } else if let Some(hosted) = self.platform.hosted.borrow().as_ref()
+            && let Err(error) = unsafe { hosted.web.Reload() }
+        {
+            self.platform.fail(error);
         }
     }
     pub(crate) fn reload_bypassing_cache(&self) {
@@ -709,30 +703,30 @@ impl Page {
             self.reload();
             return;
         }
-        if let Some(hosted) = self.platform.hosted.borrow().as_ref() {
-            if let Err(error) = unsafe {
+        if let Some(hosted) = self.platform.hosted.borrow().as_ref()
+            && let Err(error) = unsafe {
                 hosted.web.CallDevToolsProtocolMethod(
                     windows::core::w!("Page.reload"),
                     windows::core::w!(r#"{"ignoreCache":true}"#),
                     None::<&webview::ICoreWebView2CallDevToolsProtocolMethodCompletedHandler>,
                 )
-            } {
-                self.platform.fail(error);
             }
+        {
+            self.platform.fail(error);
         }
     }
     pub(crate) fn back(&self) {
-        if let Some(hosted) = self.platform.hosted.borrow().as_ref() {
-            if let Err(error) = unsafe { hosted.web.GoBack() } {
-                self.platform.fail(error);
-            }
+        if let Some(hosted) = self.platform.hosted.borrow().as_ref()
+            && let Err(error) = unsafe { hosted.web.GoBack() }
+        {
+            self.platform.fail(error);
         }
     }
     pub(crate) fn forward(&self) {
-        if let Some(hosted) = self.platform.hosted.borrow().as_ref() {
-            if let Err(error) = unsafe { hosted.web.GoForward() } {
-                self.platform.fail(error);
-            }
+        if let Some(hosted) = self.platform.hosted.borrow().as_ref()
+            && let Err(error) = unsafe { hosted.web.GoForward() }
+        {
+            self.platform.fail(error);
         }
     }
     pub(crate) fn history(&self) -> (bool, bool) {
@@ -789,7 +783,7 @@ impl Page {
         self.platform.focused.get()
     }
     pub(crate) fn take_keys(&self) {
-        if !self.input.enabled.get() {
+        if !self.accepts_input() {
             return;
         }
         let controller = self
@@ -801,12 +795,12 @@ impl Page {
         self.platform
             .executor
             .spawn(async move {
-                if let Some(controller) = controller {
-                    if let Err(error) = unsafe {
+                if let Some(controller) = controller
+                    && let Err(error) = unsafe {
                         controller.MoveFocus(webview::COREWEBVIEW2_MOVE_FOCUS_REASON_PROGRAMMATIC)
-                    } {
-                        tracing::debug!(%error, "focus WebView2");
                     }
+                {
+                    tracing::debug!(%error, "focus WebView2");
                 }
             })
             .detach();
@@ -825,10 +819,10 @@ impl Page {
         self.platform
             .executor
             .spawn(async move {
-                if let Some(parent) = parent {
-                    if let Err(error) = unsafe { KeyboardAndMouse::SetFocus(Some(parent)) } {
-                        tracing::debug!(%error, "return browser focus");
-                    }
+                if let Some(parent) = parent
+                    && let Err(error) = unsafe { KeyboardAndMouse::SetFocus(Some(parent)) }
+                {
+                    tracing::debug!(%error, "return browser focus");
                 }
             })
             .detach();

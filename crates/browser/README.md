@@ -18,7 +18,7 @@ let page = cx.new(|cx| browser::WebView::new("https://example.com", window, cx))
 
 ## Fixed viewport
 
-On macOS and Windows, `WebView::set_presentation` accepts a `Presentation` with a validated `gpui::native_view::Viewport` and an `interactive` flag. The viewport determines page layout; the element's displayed bounds determine canvas scaling. Disabled input passes pointer and wheel events through to the canvas and releases page keyboard focus. `None` restores a responsive viewport and page input.
+On macOS and Windows, `WebView::set_presentation` accepts a `Presentation` with a validated `Viewport` and an `interactive` flag. The viewport determines page layout; the element's displayed bounds determine canvas scaling. Disabled input passes pointer and wheel events through to the canvas and releases page keyboard focus. `None` restores a responsive viewport and page input.
 
 Pages remain live while composited. Hiding retains document state without
 promising to suspend background JavaScript or network activity. Native pages

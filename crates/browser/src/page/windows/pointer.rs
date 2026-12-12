@@ -1,4 +1,4 @@
-use crate::page::Page;
+use crate::{Viewport, host::Surface as _, page::Page};
 use gpui::{
     self, DispatchPhase, Hitbox, Modifiers, MouseButton, MouseDownEvent, MouseMoveEvent,
     MouseUpEvent, NavigationDirection, Pixels, Point, ScrollEvent, Window,
@@ -42,7 +42,7 @@ impl Page {
             .presentation
             .get()
             .map(|p| p.viewport)
-            .or_else(|| gpui::native_view::Viewport::try_from(bounds.size).ok())?;
+            .or_else(|| Viewport::try_from(bounds.size).ok())?;
         if bounds.size.width <= gpui::px(0.) || bounds.size.height <= gpui::px(0.) {
             return None;
         }
@@ -91,7 +91,7 @@ impl Page {
                 return;
             };
             if phase == DispatchPhase::Bubble
-                && page.input.enabled.get()
+                && page.accepts_input()
                 && down_hitbox.is_hovered(window)
                 && page.window.get() == Some(window.window_handle())
             {
@@ -115,7 +115,7 @@ impl Page {
                 return;
             };
             if phase == DispatchPhase::Bubble
-                && page.input.enabled.get()
+                && page.accepts_input()
                 && page.window.get() == Some(window.window_handle())
                 && (hitbox.is_hovered(window) || page.platform.pressed.get() != 0)
             {
@@ -148,7 +148,7 @@ impl Page {
                 return;
             };
             if phase != DispatchPhase::Bubble
-                || !page.input.enabled.get()
+                || !page.accepts_input()
                 || page.window.get() != Some(window.window_handle())
                 || !hitbox.is_hovered(window)
             {

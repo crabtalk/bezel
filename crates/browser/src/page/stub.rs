@@ -1,5 +1,5 @@
 use crate::page::{Edit, Page, Present, Report};
-use gpui::{App, Bounds, Pixels, Window, native_view::NativeViewState};
+use gpui::{App, Bounds, Pixels, Window};
 use std::rc::Rc;
 
 pub(super) const BINDS_EDITS: bool = false;
@@ -7,11 +7,7 @@ pub(super) const BINDS_EDITS: bool = false;
 pub(crate) struct State;
 
 impl State {
-    pub(super) fn new(
-        _cx: &App,
-        _input: Rc<NativeViewState>,
-        reports: async_channel::Sender<Report>,
-    ) -> Self {
+    pub(super) fn new(_cx: &App, reports: async_channel::Sender<Report>) -> Self {
         let _ = reports.try_send(Report::Unavailable);
         Self
     }
@@ -86,10 +82,6 @@ impl Page {
         false
     }
 
-    pub(crate) fn holds_keys(&self) -> bool {
-        false
-    }
-
     pub(crate) fn edit(&self, _edit: Edit) {}
 
     pub(crate) fn take_keys(&self) {}
@@ -108,8 +100,4 @@ pub(super) fn store_usage(
     done(None);
 }
 
-impl Present for State {
-    fn available(&self, _window: &Window) -> bool {
-        false
-    }
-}
+impl Present for State {}

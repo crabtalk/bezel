@@ -6,14 +6,15 @@ use crate::{
 use anyhow::{Result, ensure};
 use gpui::{
     Action, AnyWindowHandle, App, Context, EventEmitter, FocusHandle, Focusable, Global,
-    IntoElement, KeyBinding, Render, RenderImage, Subscription, Task, Window, actions, div,
-    native_view::Viewport, prelude::*,
+    IntoElement, KeyBinding, Pixels, Render, RenderImage, Size, Subscription, Task, Window,
+    actions, div, prelude::*,
 };
 use serde::de::DeserializeOwned;
 use std::{
     cell::RefCell,
     collections::HashMap,
     fmt,
+    ops::Deref,
     rc::Rc,
     sync::{
         Arc,
@@ -57,6 +58,32 @@ pub struct WebView {
 pub struct Presentation {
     pub viewport: Viewport,
     pub interactive: bool,
+}
+
+/// The size a page lays out at, whatever size it is shown at. Positive and
+/// finite.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Viewport(Size<Pixels>);
+
+impl TryFrom<Size<Pixels>> for Viewport {
+    type Error = anyhow::Error;
+
+    fn try_from(size: Size<Pixels>) -> Result<Self> {
+        let (width, height) = (f32::from(size.width), f32::from(size.height));
+        ensure!(
+            width.is_finite() && height.is_finite() && width > 0. && height > 0.,
+            "invalid page viewport"
+        );
+        Ok(Self(size))
+    }
+}
+
+impl Deref for Viewport {
+    type Target = Size<Pixels>;
+
+    fn deref(&self) -> &Self::Target {
+        &self.0
+    }
 }
 
 /// What the page reports about itself.
@@ -195,10 +222,6 @@ impl WebView {
         if self.page.presentation.replace(presentation) == presentation {
             return Ok(());
         }
-        self.page
-            .input
-            .enabled
-            .set(presentation.is_none_or(|presentation| presentation.interactive));
         if presentation.is_some_and(|presentation| !presentation.interactive) {
             self.page.give_keys();
             if self.page.focus.is_focused(window) {
@@ -543,6 +566,7 @@ impl WebView {
                 cx.notify();
             }
             // Deferred: the window's handlers may update this view.
+            #[cfg(target_os = "windows")]
             Report::Pressed => {
                 if self.page.holds_keys()
                     && let Some(window) = self.page.window()
@@ -550,23 +574,6 @@ impl WebView {
                     let focus = self.page.focus.clone();
                     App::defer(cx, move |cx| {
                         let _ = window.update(cx, |_, window, cx| window.focus(&focus, cx));
-                    });
-                }
-            }
-            #[cfg(target_os = "macos")]
-            Report::Released(generation) => {
-                if self.page.input.focus.get().generation == generation
-                    && let Some(handle) = self.page.window()
-                {
-                    let page = self.page.clone();
-                    App::defer(cx, move |cx| {
-                        let _ = handle.update(cx, |_, window, cx| {
-                            if page.input.focus.get().generation == generation
-                                && page.focus.is_focused(window)
-                            {
-                                window.blur(cx);
-                            }
-                        });
                     });
                 }
             }

@@ -43,7 +43,7 @@ fn main() {
             }
             cx.new(Hello::new)
         })
-        .unwrap();
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }

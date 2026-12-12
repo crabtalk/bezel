@@ -6,10 +6,10 @@ use windows::Win32::Foundation::POINT;
 impl State {
     pub(super) fn cursor(&self) -> gpui::CursorStyle {
         let mut id = 0;
-        if let Some(hosted) = self.hosted.borrow().as_ref() {
-            if let Err(error) = unsafe { hosted.composition.SystemCursorId(&mut id) } {
-                tracing::debug!(%error, "read browser cursor");
-            }
+        if let Some(hosted) = self.hosted.borrow().as_ref()
+            && let Err(error) = unsafe { hosted.composition.SystemCursorId(&mut id) }
+        {
+            tracing::debug!(%error, "read browser cursor");
         }
         match id {
             32513 => gpui::CursorStyle::IBeam,

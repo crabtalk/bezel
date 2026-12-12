@@ -96,14 +96,15 @@ wasm-bindgen = "0.2"
 image = { version = "0.25", default-features = false }
 tracing = "0.1"
 
-# Our zed fork, published from crabtalk/zed; the keys are what the source imports.
-gpui = { package = "bezel-gpui", version = "0.3.34" }
-gpui_platform = { package = "bezel-gpui-platform", version = "0.3.34", features = [
+# Our GPUI fork, published from crabtalk/gpui; the keys are what the source imports.
+gpui = { package = "bezel-gpui", version = "0.4.0", features = ["headless-renderer"] }
+gpui_platform = { package = "bezel-gpui-platform", version = "0.4.0", default-features = false, features = [
     "font-kit",
+    "headless-renderer",
 ] }
-gpui_web = { package = "bezel-gpui-web", version = "0.3.34" }
+gpui_web = { package = "bezel-gpui-platform-web", version = "0.4.0", default-features = false }
 # What `gpui::SharedString` re-exports, for a crate that builds without gpui.
-gpui_shared_string = { package = "bezel-gpui-shared-string", version = "0.3.34" }
+gpui_shared_string = { package = "bezel-gpui-shared-string", version = "0.4.0" }
 
 [workspace.lints.rust]
 

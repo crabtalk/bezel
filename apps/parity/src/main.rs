@@ -123,12 +123,12 @@ fn main() {
                 // Glass needs a blurred window background to blur INTO.
                 ..Theme::of(cx).window_options()
             },
-            |window, cx| {
+            move |window, cx| {
                 appearance::observe_window(window, cx).detach();
                 cx.new(|cx| Parity::new(clear, coded, cx))
             },
         )
-        .unwrap();
+        .detach_and_log_err(cx);
         cx.activate(true);
     });
 }
