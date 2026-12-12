@@ -114,16 +114,20 @@ fn reorder_is_live_and_the_carried_tab_stays_under_the_pointer(cx: &mut TestAppC
 #[gpui::test]
 fn several_samples_before_paint_use_the_latest_order(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
-    let at = point(px(10.), px(10.));
+    let at = point(GRAB, px(10.));
     down(at, &mut cx);
-    for x in [170., 290.] {
-        cx.simulate_mouse_move(point(px(x), at.y), MouseButton::Left, Modifiers::default());
+    for x in [160., 280.] {
+        cx.simulate_mouse_move(
+            point(px(x) + GRAB, at.y),
+            MouseButton::Left,
+            Modifiers::default(),
+        );
     }
     cx.update(|_, cx| {
         assert_eq!(host.read(cx).strip.tabs(), &["a", "b", "c"]);
         assert!(host.read(cx).moves.is_empty());
     });
-    up(point(px(290.), at.y), &mut cx);
+    up(point(px(280.) + GRAB, at.y), &mut cx);
     cx.update(|_, cx| {
         assert_eq!(host.read(cx).strip.tabs(), &["b", "c", "a"]);
         assert_eq!(host.read(cx).moves, [tabs::Move { from: 0, to: 2 }]);
@@ -133,7 +137,7 @@ fn several_samples_before_paint_use_the_latest_order(cx: &mut TestAppContext) {
 #[gpui::test]
 fn a_click_and_subthreshold_motion_still_activate(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
-    let at = point(px(10.), px(10.));
+    let at = point(GRAB, px(10.));
     down(at, &mut cx);
     travel(at + point(px(1.), px(0.)), &mut cx);
     up(at, &mut cx);
@@ -173,15 +177,15 @@ fn close_button_does_not_start_a_tab_drag(cx: &mut TestAppContext) {
 #[gpui::test]
 fn removing_the_carried_tab_cancels_the_gesture(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
-    down(point(px(10.), px(10.)), &mut cx);
-    travel(point(px(40.), px(10.)), &mut cx);
+    down(point(GRAB, px(10.)), &mut cx);
+    travel(point(px(30.) + GRAB, px(10.)), &mut cx);
     host.update(&mut cx, |host, cx| {
         host.strip.close(&"a");
         cx.notify();
     });
     cx.run_until_parked();
-    travel(point(px(300.), px(10.)), &mut cx);
-    up(point(px(300.), px(10.)), &mut cx);
+    travel(point(px(290.) + GRAB, px(10.)), &mut cx);
+    up(point(px(290.) + GRAB, px(10.)), &mut cx);
     cx.update(|_, cx| {
         assert_eq!(host.read(cx).strip.tabs(), &["b", "c"]);
         assert!(host.read(cx).moves.is_empty());
@@ -213,10 +217,10 @@ fn neighbours_slide_and_the_released_tab_settles(cx: &mut TestAppContext) {
 #[gpui::test]
 fn reversing_mid_slide_preserves_the_grab_point(cx: &mut TestAppContext) {
     let (host, mut cx) = open(cx);
-    down(point(px(10.), px(10.)), &mut cx);
-    travel(point(px(290.), px(10.)), &mut cx);
-    travel(point(px(5.), px(10.)), &mut cx);
+    down(point(GRAB, px(10.)), &mut cx);
+    travel(point(px(280.) + GRAB, px(10.)), &mut cx);
+    travel(point(GRAB - px(5.), px(10.)), &mut cx);
     cx.update(|_, cx| assert_eq!(host.read(cx).strip.tabs(), &["a", "b", "c"]));
     assert_eq!(cx.debug_bounds("tab-a").unwrap().left(), px(-5.));
-    up(point(px(5.), px(10.)), &mut cx);
+    up(point(GRAB - px(5.), px(10.)), &mut cx);
 }
