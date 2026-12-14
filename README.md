@@ -12,7 +12,7 @@
 A gpui component library, SwiftUI-lean: style flows through the environment,
 never through parameters.
 
-https://github.com/user-attachments/assets/34861f29-004f-47f0-89e6-42cc8772749f
+https://github.com/user-attachments/assets/56822cb6-3315-4f1b-8aa4-915237d97f9a
 
 ```rust
 use bezel::ui::widgets::{ButtonStyle, Buttons};
