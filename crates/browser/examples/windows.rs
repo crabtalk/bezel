@@ -3,8 +3,8 @@
 
 use browser::WebView;
 use gpui::{
-    App, AppContext as _, Bounds, Context, Entity, Subscription, Window, WindowBounds,
-    WindowOptions, div, point, prelude::*, px, rgb, size,
+    App, AppContext as _, Bounds, Context, Entity, Subscription, Task, Window, WindowBounds,
+    WindowHandle, WindowOptions, div, point, prelude::*, px, rgb, size,
 };
 
 /// Which window shows the page.
@@ -73,34 +73,39 @@ impl Render for Pane {
     }
 }
 
-fn open(index: usize, holder: Option<Entity<Holder>>, cx: &mut App) -> Entity<Holder> {
+fn open(
+    index: usize,
+    holder: Option<Entity<Holder>>,
+    cx: &mut App,
+) -> Task<anyhow::Result<WindowHandle<Pane>>> {
     let bounds = Bounds::new(
         point(px(80.0 + 720.0 * index as f32), px(120.0)),
         size(px(700.0), px(560.0)),
     );
-    let mut made = None;
     cx.open_window(
         WindowOptions {
             window_bounds: Some(WindowBounds::Windowed(bounds)),
             ..Default::default()
         },
-        |window, cx| {
+        move |window, cx| {
             let holder = holder.unwrap_or_else(|| {
                 let page = cx.new(|cx| WebView::new("https://example.com", window, cx));
                 cx.new(|_| Holder { page, at: index })
             });
-            made = Some(holder.clone());
             cx.new(|cx| Pane::new(index, holder, cx))
         },
     )
-    .unwrap();
-    made.expect("the window was built")
 }
 
 fn main() {
     gpui_platform::application().run(|cx: &mut App| {
-        let holder = open(0, None, cx);
-        open(1, Some(holder), cx);
-        cx.activate(true);
+        cx.spawn(async move |cx| {
+            let first = cx.update(|cx| open(0, None, cx)).await?;
+            let holder = first.update(cx, |pane, _, _| pane.holder.clone())?;
+            cx.update(|cx| open(1, Some(holder), cx)).await?;
+            cx.update(|cx| cx.activate(true));
+            anyhow::Ok(())
+        })
+        .detach_and_log_err(cx);
     });
 }

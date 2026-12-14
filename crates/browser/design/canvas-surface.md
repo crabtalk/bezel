@@ -49,14 +49,15 @@ and restart must not wait on the UI thread.
 
 ## Platform prerequisites
 
-macOS presents WKWebView in GPUI's native/GPU compositor through public AppKit
-APIs. `WebView::set_presentation` takes a fixed logical viewport and an explicit
-input flag. The compositor owns the native view's hierarchy, frame and visibility;
-the browser retains navigation and document state. AppKit handles transformed
-hit testing, scrolling, pointer gestures and IME. Scene hit regions prevent page
-input through overlaid GPUI controls. Cached scenes share live input state and
-consume keyboard-focus requests once. Successful presentation rebinds browser
-ownership when a cached page moves between windows.
+macOS shows WKWebView as a GPUI `NativeView`, inside a view that lays the page
+out at its fixed viewport and scales it to the element's bounds.
+`WebView::set_presentation` takes that viewport and an explicit input flag. GPUI
+owns the native view's frame, visibility and order among the window's layers;
+the browser retains navigation and document state. AppKit handles hit testing,
+scrolling, pointer gestures and IME inside the page. GPUI elements painted over
+the page that block the mouse keep its input. Keyboard input follows the page's
+focus handle. A presentation without input passes the mouse to what is behind
+the page. Showing the page in another window attaches it to that window.
 
 Native Liquid Glass hosts its foreground in `contentView`; related surfaces use
 native glass containers. The same material path applies over pages and other

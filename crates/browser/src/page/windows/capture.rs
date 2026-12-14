@@ -2,7 +2,7 @@ use crate::page::{Report, platform::Events};
 use anyhow::{Context as _, Result, ensure};
 use gpui::{
     DevicePixels, RenderImage, Size, Window,
-    external_image::{AtlasTileUpdate, DxgiAdapterId, SharedTexture},
+    external_image::{DxgiAdapterId, SharedTexture},
 };
 use std::{
     os::windows::io::{AsHandle as _, FromRawHandle as _, OwnedHandle},
@@ -335,7 +335,7 @@ impl Capture {
             .as_ref()
             .is_none_or(|atlas| !Arc::ptr_eq(atlas, &window.sprite_atlas));
         let missing = match &self.image {
-            Some(image) if !changed => window.insert_blank_image(image, 0)?,
+            Some(image) if !changed => window.insert_image(image, 0)?,
             _ => true,
         };
         let frame = self
@@ -362,20 +362,18 @@ impl Capture {
                 self.atlas = Some(Arc::downgrade(&window.sprite_atlas));
             }
             if let Some(image) = &self.image {
-                window.insert_blank_image(image, 0)?;
+                window.insert_image(image, 0)?;
                 let retained = frame.clone();
                 window.update_image(
                     image,
                     0,
                     gpui::Bounds::new(gpui::point(DevicePixels(0), DevicePixels(0)), size),
-                    AtlasTileUpdate::SharedTexture {
-                        texture: SharedTexture {
-                            resource: frame.slot.handle.as_handle(),
-                            fence: frame.fence.as_handle(),
-                            value: frame.value,
-                        },
-                        origin: gpui::point(DevicePixels(0), DevicePixels(0)),
+                    SharedTexture {
+                        resource: frame.slot.handle.as_handle(),
+                        fence: frame.fence.as_handle(),
+                        value: frame.value,
                     },
+                    gpui::point(DevicePixels(0), DevicePixels(0)),
                     Some(Box::new(move || drop(retained))),
                 )?;
                 self.shown = Some(frame);

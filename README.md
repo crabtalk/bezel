@@ -12,7 +12,7 @@
 A gpui component library, SwiftUI-lean: style flows through the environment,
 never through parameters.
 
-https://github.com/user-attachments/assets/34861f29-004f-47f0-89e6-42cc8772749f
+https://github.com/user-attachments/assets/56822cb6-3315-4f1b-8aa4-915237d97f9a
 
 ```rust
 use bezel::ui::widgets::{ButtonStyle, Buttons};
@@ -29,7 +29,7 @@ explore it to see the library in use beyond the component gallery.
 
 ```toml
 [dependencies]
-bezel = "0.2"
+bezel = "0.3"
 ```
 
 An app also names the two crates the facade cannot cover — `gpui` because
@@ -39,8 +39,8 @@ published under `bezel-gpui*`; the `package` key keeps the `gpui::` paths the
 macros and gpui's own docs expect:
 
 ```toml
-gpui = { package = "bezel-gpui", version = "0.3" }
-gpui_platform = { package = "bezel-gpui-platform", version = "0.3", features = ["font-kit"] }
+gpui = { package = "bezel-gpui", version = "0.4" }
+gpui_platform = { package = "bezel-gpui-platform", version = "0.4", features = ["font-kit"] }
 ```
 
 Building on Windows needs the MSVC toolchain, and on Linux the fontconfig and

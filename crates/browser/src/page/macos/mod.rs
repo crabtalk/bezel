@@ -1,71 +1,52 @@
 use crate::page::{Edit, Report};
-use gpui::{App, RenderImage, Window, native_view::NativeViewState};
+use gpui::{AnyWindowHandle, App, NativeView, RenderImage, Window};
+use objc2::rc::Retained;
 use std::{
-    cell::{Cell, OnceCell},
-    rc::Rc,
+    cell::{Cell, OnceCell, RefCell},
     sync::Arc,
 };
 use wry::WebViewExtMacOS;
 
-mod cursor;
-mod input;
+mod magnify;
 mod presentation;
-mod press;
+mod scaler;
 
 pub(super) const BINDS_EDITS: bool = true;
 
 pub(crate) struct State {
-    cursor: OnceCell<cursor::Watch>,
-    press: OnceCell<Option<press::Monitor>>,
-    root: Rc<input::GuiRoot>,
+    magnify: OnceCell<Option<magnify::Monitor>>,
+    scaler: OnceCell<Retained<scaler::Scaler>>,
+    /// The page's view in the window that shows it.
+    native: RefCell<Option<(AnyWindowHandle, NativeView)>>,
 }
 
 impl State {
-    pub(super) fn new(
-        _cx: &App,
-        input: Rc<NativeViewState>,
-        _reports: async_channel::Sender<Report>,
-    ) -> Self {
+    pub(super) fn new(_cx: &App, _reports: async_channel::Sender<Report>) -> Self {
         Self {
-            cursor: OnceCell::new(),
-            press: OnceCell::new(),
-            root: Rc::new(input::GuiRoot::new(input)),
+            magnify: OnceCell::new(),
+            scaler: OnceCell::new(),
+            native: RefCell::new(None),
         }
     }
 
+    /// Takes the page out of the window `build` put it in, into the scaler
+    /// gpui shows.
     pub(super) fn attach(&self, view: &wry::WebView, reports: &async_channel::Sender<Report>) {
         let page = view.webview();
         page.setAutoresizingMask(objc2_app_kit::NSAutoresizingMaskOptions::ViewNotSizable);
         page.removeFromSuperview();
-        let _ = self.cursor.set(cursor::Watch::new(&page));
-        let _ = self.press.set(press::Monitor::new(
-            &page,
-            self.root.clone(),
-            reports.clone(),
-        ));
-    }
-
-    pub(super) fn parked(&self) {
-        if let Some(cursor) = self.cursor.get() {
-            cursor.release();
-        }
+        page.setHidden(false);
+        let mtm = objc2::MainThreadMarker::new().expect("the page is built on the main thread");
+        let _ = self.scaler.set(scaler::Scaler::new(&page, mtm));
+        let _ = self
+            .magnify
+            .set(magnify::Monitor::new(&page, reports.clone()));
     }
 
     pub(super) fn watch_keys(&self, _window: &Window) {}
 
     pub(super) fn holds_keys(&self, view: &wry::WebView) -> bool {
         holds(&view.webview())
-    }
-
-    pub(super) fn take_keys(&self, _view: &wry::WebView) {
-        self.root.input.request_focus(
-            true,
-            self.root.window.get().map(|window| window.window_id()),
-        );
-    }
-
-    pub(super) fn give_keys(&self, view: &wry::WebView) {
-        self.root.release(&view.webview());
     }
 }
 
@@ -83,26 +64,6 @@ pub(super) fn store<'a>(
         Some(identifier) => builder.with_data_store_identifier(identifier),
         None => builder,
     }
-}
-
-/// Moves the page into gpui's view in `window`, where `build` put it in the
-/// window it was built in.
-pub(super) fn reparent(view: &wry::WebView, window: &Window) -> bool {
-    use objc2_app_kit::NSView;
-    use raw_window_handle::{HasWindowHandle, RawWindowHandle};
-
-    let Ok(handle) = HasWindowHandle::window_handle(window) else {
-        return false;
-    };
-    let RawWindowHandle::AppKit(handle) = handle.as_raw() else {
-        return false;
-    };
-    // SAFETY: gpui's handle points at its window's view, which the window
-    // holds while it is open.
-    let parent = unsafe { handle.ns_view.cast::<NSView>().as_ref() };
-    // Taken out of its old superview first.
-    parent.addSubview(&view.webview());
-    true
 }
 
 /// Whether the page, or a view inside it, is its window's first responder.
@@ -176,7 +137,7 @@ pub(super) fn reload_bypassing_cache(view: &wry::WebView) {
 }
 
 /// Opens the inspector in its own window. Attached, WebKit adds the inspector
-/// to the page's superview, gpui's view, and resizes the page behind gpui's
+/// to the page's superview, the scaler, and resizes the page behind gpui's
 /// layout.
 #[cfg(feature = "inspector")]
 pub(super) fn open_inspector(view: &wry::WebView) {
@@ -296,12 +257,6 @@ fn pixels(picture: &objc2_app_kit::NSImage) -> Option<Arc<RenderImage>> {
     let buffer =
         image::RgbaImage::from_raw(width.try_into().ok()?, height.try_into().ok()?, bytes)?;
     Some(Arc::new(RenderImage::new([image::Frame::new(buffer)])))
-}
-
-/// Whether the page's window has closed. wry's `set_bounds` and `focus`
-/// unwrap the window.
-pub(super) fn closed(view: &wry::WebView) -> bool {
-    view.webview().window().is_none()
 }
 
 /// A WKWebView reports `AppleWebKit/605.1.15 (KHTML, like Gecko)` and no

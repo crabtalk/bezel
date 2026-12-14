@@ -1,0 +1,30 @@
+[package]
+name = "showcase"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lints]
+workspace = true
+
+[dependencies]
+gallery.workspace = true
+gpui.workspace = true
+icons = { workspace = true, features = ["full"] }
+motion.workspace = true
+theme.workspace = true
+ui.workspace = true
+
+[target.'cfg(not(target_family = "wasm"))'.dependencies]
+anyhow.workspace = true
+gpui_platform.workspace = true
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2.workspace = true
+futures.workspace = true
+objc2.workspace = true
+objc2-app-kit = { workspace = true, features = ["std", "NSResponder", "NSView", "NSWindow"] }
+objc2-foundation = { workspace = true, features = ["std", "NSError", "NSString", "NSURL"] }
+objc2-screen-capture-kit.workspace = true
+raw-window-handle.workspace = true

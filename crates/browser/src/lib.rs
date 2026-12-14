@@ -17,5 +17,6 @@ mod view;
 pub use frame::Frame;
 pub use store::{DataStore, Usage};
 pub use view::{
-    ConsoleLevel, ConsoleMessage, EvalError, LoadState, Presentation, WebView, WebViewEvent,
+    ConsoleLevel, ConsoleMessage, EvalError, LoadState, Presentation, Viewport, WebView,
+    WebViewEvent,
 };

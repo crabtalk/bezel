@@ -33,7 +33,7 @@ pub enum BackdropKind {
 
 impl Backdrop {
     /// Every backdrop in `window`'s last frame, cached views' replayed paint
-    /// included, in paint order.
+    /// included, in paint order. A material's stand-in blur is not another.
     pub fn painted(window: &Window) -> Vec<Self> {
         let scale = window.scale_factor();
         let unscaled =
@@ -52,19 +52,25 @@ impl Backdrop {
                     },
                 )
             })
-            .chain(window.backdrop_blurs().iter().map(|blur| {
-                (
-                    blur.order,
-                    Self {
-                        kind: BackdropKind::Renderer {
-                            lens: blur.lens.0 > 0.,
-                        },
-                        id: None,
-                        bounds: unscaled(blur.bounds),
-                        clip: unscaled(blur.content_mask.bounds),
-                    },
-                )
-            }))
+            .chain(
+                window
+                    .backdrop_blurs()
+                    .iter()
+                    .filter(|blur| !blur.stands_in.as_bool())
+                    .map(|blur| {
+                        (
+                            blur.order,
+                            Self {
+                                kind: BackdropKind::Renderer {
+                                    lens: blur.lens.0 > 0.,
+                                },
+                                id: None,
+                                bounds: unscaled(blur.bounds),
+                                clip: unscaled(blur.content_mask.bounds),
+                            },
+                        )
+                    }),
+            )
             .collect();
         painted.sort_by_key(|(order, _)| *order);
         painted.into_iter().map(|(_, backdrop)| backdrop).collect()
@@ -357,9 +363,24 @@ impl Surface {
         theme: &Theme,
         window: &mut Window,
     ) {
+        let effect = self.glass(bounds, spec, theme);
+        window.paint_backdrop_blur(bounds, corners, effect);
+        if spec.shadow {
+            window.paint_drop_shadows_outside(bounds, corners, &theme::surface_shadows());
+        }
+    }
+
+    /// The renderer's glass `spec` gives over `bounds`, which also stands in
+    /// for a native material where a frame's materials aren't composited.
+    fn glass(
+        &self,
+        bounds: Bounds<Pixels>,
+        spec: theme::SurfaceSpec,
+        theme: &Theme,
+    ) -> gpui::GlassEffect {
         let extent = f32::from(bounds.size.width.min(bounds.size.height));
         let optics = self.optics.as_ref();
-        let effect = gpui::GlassEffect {
+        gpui::GlassEffect {
             blur_radius: gpui::px(spec.blur),
             lens: gpui::px(spec.rim.min(extent / 2.)),
             reach: gpui::px(spec.reach.min(extent / 2.)),
@@ -371,10 +392,6 @@ impl Surface {
             edge: spec.edge,
             edge_width: gpui::px(spec.edge_width),
             edge_aa: gpui::px(spec.edge_aa),
-        };
-        window.paint_backdrop_blur(bounds, corners, effect);
-        if spec.shadow {
-            window.paint_drop_shadows_outside(bounds, corners, &theme::surface_shadows());
         }
     }
 }
@@ -460,12 +477,15 @@ impl Element for Surface {
                         corner_radius: radius,
                         interactive: true,
                     };
+                    let spec = SurfaceStyle::Glass(theme::Glass::Regular).spec(&theme);
+                    let glass = self.glass(placed, spec, &theme);
                     window
                         .paint_native_material(
                             id.expect("surface identity"),
                             &self.material,
                             material,
                             placed,
+                            Some(glass),
                             |_| {},
                         )
                         .expect("native material capability changed during paint");
@@ -509,12 +529,18 @@ impl Element for Surface {
                         spacing: gpui::px(0.),
                     },
                 };
+                let glass = style.map(|style| {
+                    let spec = style.spec(&theme);
+                    let spec = self.optics.as_ref().map_or(spec, |optics| optics.spec);
+                    self.glass(bounds, spec, &theme)
+                });
                 window
                     .paint_native_material(
                         id.expect("surface identity"),
                         &self.material,
                         material,
                         bounds,
+                        glass,
                         |window| self.child.as_mut().unwrap().paint(window, cx),
                     )
                     .expect("native material capability changed during paint");

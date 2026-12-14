@@ -1,7 +1,7 @@
 #![cfg(target_os = "linux")]
 
-use browser::{DataStore, Presentation, WebView, WebViewEvent};
-use gpui::{TestAppContext, VisualTestContext, native_view::Viewport, px, size};
+use browser::{DataStore, Presentation, Viewport, WebView, WebViewEvent};
+use gpui::{TestAppContext, VisualTestContext, px, size};
 use std::{cell::RefCell, rc::Rc};
 use theme::{Appearance, Theme};
 
