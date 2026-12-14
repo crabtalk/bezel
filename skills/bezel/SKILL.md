@@ -54,9 +54,9 @@ With the sources checked out, `crates/ui/src/` is the truth and
 
 ```toml
 [dependencies]
-bezel = "0.2"
-gpui = { package = "bezel-gpui", version = "0.3" }
-gpui_platform = { package = "bezel-gpui-platform", version = "0.3", features = ["font-kit"] }
+bezel = "0.3"
+gpui = { package = "bezel-gpui", version = "0.4" }
+gpui_platform = { package = "bezel-gpui-platform", version = "0.4", features = ["font-kit"] }
 ```
 
 Three, not one: `actions!` expands to literal `gpui::` paths, and the facade

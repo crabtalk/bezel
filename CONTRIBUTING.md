@@ -16,6 +16,7 @@ crates/markdown  block document model     (markdown in, markdown out; painted)
 crates/blocks    painted fenced blocks    (one feature per block)
 crates/editor    the editing surface      (keys, IME, undo, anchors, menus)
 apps/gallery     the documentation — a rail of every component, live
+apps/showcase    the README video — a scripted tour, rendered or recorded
 ```
 
 Libraries in `crates/`, binaries in `apps/`, each depending only downward:
@@ -122,9 +123,9 @@ them.
 ## Dependencies
 
 gpui comes from crates.io as `bezel-gpui`, published from our fork
-[crabtalk/zed](https://github.com/crabtalk/zed) with the whole crate closure
+[crabtalk/gpui](https://github.com/crabtalk/gpui) with the whole crate closure
 renamed. The workspace renames it back —
-`gpui = { package = "bezel-gpui", version = "0.3" }` — so the `gpui::` paths the
+`gpui = { package = "bezel-gpui", version = "0.4" }` — so the `gpui::` paths the
 macros expect still resolve and a consumer writes plain registry dependencies.
 `gpui`, `gpui_platform` and `gpui_web` must resolve to the **same** version.
 

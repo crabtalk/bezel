@@ -22,6 +22,7 @@ members = [
     "apps/phone",
     "apps/browse",
     "apps/parity",
+    "apps/showcase",
 ]
 
 [workspace.package]
@@ -37,6 +38,12 @@ rust-version = "1.90"
 
 [workspace.dependencies]
 futures = "0.3"
+block2 = "0.6"
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", default-features = false }
+objc2-foundation = { version = "0.3", default-features = false }
+objc2-screen-capture-kit = "0.3"
+raw-window-handle = "0.6"
 windows-numerics = "0.3"
 anyhow = "1"
 url = "2"

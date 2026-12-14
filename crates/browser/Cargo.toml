@@ -37,10 +37,10 @@ async-channel = "2"
 
 [target.'cfg(target_os = "macos")'.dependencies]
 wry = { version = "0.57", default-features = false }
-raw-window-handle = "0.6"
-objc2 = "0.6"
-block2 = "0.6"
-objc2-app-kit = { version = "0.3", default-features = false, features = [
+raw-window-handle.workspace = true
+objc2.workspace = true
+block2.workspace = true
+objc2-app-kit = { workspace = true, features = [
     "std",
     "block2",
     "objc2-core-graphics",
@@ -65,7 +65,7 @@ objc2-core-graphics = { version = "0.3", default-features = false, features = [
     "CGContext",
     "CGImage",
 ] }
-objc2-foundation = { version = "0.3", default-features = false, features = [
+objc2-foundation = { workspace = true, features = [
     "std",
     "NSArray",
     "NSBundle",
@@ -94,7 +94,7 @@ objc2-web-kit = { version = "0.3", default-features = false, features = [
 futures.workspace = true
 windows-numerics.workspace = true
 webview2-com = "0.39"
-raw-window-handle = "0.6"
+raw-window-handle.workspace = true
 windows = { version = "0.62", features = [
     "Foundation", "Graphics_Capture", "Graphics_DirectX_Direct3D11", "System", "UI_Composition",
     "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi_Common",
@@ -105,7 +105,7 @@ windows = { version = "0.62", features = [
 ] }
 
 [target.'cfg(target_family = "wasm")'.dependencies]
-raw-window-handle = "0.6"
+raw-window-handle.workspace = true
 wasm-bindgen.workspace = true
 web-sys = { version = "0.3", features = [
     "CssStyleDeclaration",

@@ -354,19 +354,18 @@ impl Render for Gallery {
             let card = div()
                 .flex_1()
                 .min_w_0()
-                .h_full()
                 .flex()
                 .flex_col()
-                .bg(theme.surface)
+                .bg(theme.content_bg())
                 .overflow_hidden()
-                // Runs off the window's right and bottom edges, so the only
-                // corner that floats is the one that gets rounded. The seam it
-                // rounds against is the rail, so a drawer leaves it nothing to
-                // round and the pane meets the window edge.
+                // Floats clear of the window's right and bottom edges by
+                // `CONTENT_INSET`. A drawer leaves the rail nothing to float
+                // against, and the pane meets the window's edges.
                 .when(!compact, |card| {
-                    card.rounded_tl(px(Theme::panel_radius()))
-                        .border_t_1()
-                        .border_l_1()
+                    card.mr(px(Theme::CONTENT_INSET))
+                        .mb(px(Theme::CONTENT_INSET))
+                        .rounded(px(Theme::panel_radius()))
+                        .border_1()
                         .border_color(theme.border)
                 })
                 .child(self.header(section, &theme))
