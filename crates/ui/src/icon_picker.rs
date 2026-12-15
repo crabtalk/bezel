@@ -5,14 +5,15 @@
 //! [`popover::popover_card`] and the host mounts it through one of
 //! [`popover`]'s anchored layers, as [`crate::multi_select`] is mounted.
 //!
-//! It answers a name (`"rocket"`), which is what a host stores; the host draws
-//! it with [`icons::Icon::named`]. The grid is [`icons::CATEGORIES`] — every
-//! category the build enables, one section each — so naming the picker links
-//! every enabled glyph into the binary.
+//! The host hands it the glyphs to offer, in sections: [`icons::CATEGORIES`]
+//! for every glyph the build enables, or a set of its own, which links only
+//! those glyphs into the binary. It answers a name (`"rocket"`), which is what
+//! a host stores; the host draws it with [`icons::Icon::named_in`] over the
+//! same set.
 //!
 //! ```ignore
 //! ui::icon_picker::init(cx);   // once, at startup (with input::init)
-//! let picker = cx.new(|cx| IconPicker::new(Some("rocket".into()), cx));
+//! let picker = cx.new(|cx| IconPicker::new(icons::CATEGORIES, Some("rocket".into()), cx));
 //! cx.subscribe(&picker, |_, _, event, _| match event {
 //!     IconPickerEvent::Picked(name) => { /* store it */ }
 //!     IconPickerEvent::Dismissed => { /* close the popover */ }
@@ -29,7 +30,7 @@ use gpui::{
 use theme::{TextStyle, Theme, Typeset};
 
 use crate::{
-    icons::{self, CATEGORIES},
+    icons::{self, Icons},
     input::{self, FieldEvent, TextField},
     list, popover, search,
 };
@@ -92,11 +93,12 @@ enum Line {
 /// opens on is marked in the accent; arrows and the pointer move the cursor,
 /// and Return or a press takes the glyph under it.
 pub struct IconPicker {
+    /// What it offers: sections, each a heading and its glyphs.
+    set: &'static [(&'static str, Icons)],
     query: Entity<TextField>,
     text: SharedString,
-    /// The glyphs the query leaves, in the order they are drawn. A glyph
-    /// Lucide files under two categories is here twice while there is no
-    /// query, once in each section.
+    /// The glyphs the query leaves, in the order they are drawn. A glyph in
+    /// two sections is here twice while there is no query, once in each.
     shown: Vec<(&'static str, &'static [u8])>,
     lines: Vec<Line>,
     /// Position in `shown`.
@@ -109,8 +111,12 @@ pub struct IconPicker {
 impl EventEmitter<IconPickerEvent> for IconPicker {}
 
 impl IconPicker {
-    /// The picker, on `chosen` where it names a glyph.
-    pub fn new(chosen: Option<SharedString>, cx: &mut Context<Self>) -> Self {
+    /// The picker over `set`, on `chosen` where it names a glyph.
+    pub fn new(
+        set: &'static [(&'static str, Icons)],
+        chosen: Option<SharedString>,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let query = cx.new(|cx| search::query_field(SEARCH, cx));
         cx.subscribe(&query, |view, query, event: &FieldEvent, cx| {
             if matches!(event, FieldEvent::Changed(_)) {
@@ -124,6 +130,7 @@ impl IconPicker {
         })
         .detach();
         let mut view = Self {
+            set,
             query,
             text: "".into(),
             shown: Vec::new(),
@@ -167,13 +174,14 @@ impl IconPicker {
         };
         match self.text.is_empty() {
             true => {
-                for (category, glyphs) in CATEGORIES {
+                for (category, glyphs) in self.set {
                     self.lines.push(Line::Heading(category));
                     line(&mut self.shown, &mut self.lines, glyphs);
                 }
             }
             false => {
-                let mut every: Vec<(&'static str, &'static [u8])> = CATEGORIES
+                let mut every: Vec<(&'static str, &'static [u8])> = self
+                    .set
                     .iter()
                     .flat_map(|(_, glyphs)| glyphs.iter().copied())
                     .collect();

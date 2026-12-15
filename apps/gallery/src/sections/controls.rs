@@ -881,7 +881,8 @@ impl State {
             cx.notify();
         });
         let icon: Option<SharedString> = Some("rocket".into());
-        let icon_picker = cx.new(|cx| ui::icon_picker::IconPicker::new(icon.clone(), cx));
+        let icon_picker =
+            cx.new(|cx| ui::icon_picker::IconPicker::new(icons::CATEGORIES, icon.clone(), cx));
         let _icon_picker = cx.subscribe(
             &icon_picker,
             |view, _, event: &ui::icon_picker::IconPickerEvent, cx| {

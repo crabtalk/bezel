@@ -149,4 +149,10 @@ fn a_glyph_is_found_by_its_lucide_name() {
         Some(Icon::glyph(icons::glyph::Rocket))
     );
     assert_eq!(Icon::named("no-such-glyph"), None);
+    let set: &[(&str, icons::Icons)] = &[("Ship", &[("rocket", icons::glyph::Rocket)])];
+    assert_eq!(
+        Icon::named_in(set, "rocket"),
+        Some(Icon::glyph(icons::glyph::Rocket))
+    );
+    assert_eq!(Icon::named_in(set, "users"), None);
 }

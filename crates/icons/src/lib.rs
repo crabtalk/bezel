@@ -95,8 +95,13 @@ impl Icon {
     /// name no enabled category files. It reads [`CATEGORIES`], so it links
     /// every enabled glyph into the binary.
     pub fn named(name: &str) -> Option<Self> {
-        CATEGORIES
-            .iter()
+        Self::named_in(CATEGORIES, name)
+    }
+
+    /// The glyph named `name` in `set`, sections of named glyphs as
+    /// [`CATEGORIES`] is. Links only the glyphs `set` holds.
+    pub fn named_in(set: &[(&str, Icons)], name: &str) -> Option<Self> {
+        set.iter()
             .flat_map(|(_, icons)| icons.iter())
             .find(|(at, _)| *at == name)
             .map(|(_, glyph)| Self::glyph(glyph))
