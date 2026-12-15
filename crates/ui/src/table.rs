@@ -110,6 +110,8 @@ pub fn next_sort(current: Option<Sort>, column: usize) -> Sort {
 /// Horizontal padding on every cell, header and body alike — the one number
 /// that has to agree for columns to line up.
 pub const CELL_X: f32 = 12.0;
+/// Vertical padding on every body cell.
+pub const CELL_Y: f32 = 9.0;
 
 /// The frame. Clipped, so a row's hover wash cannot square off the corners.
 pub fn table(theme: &Theme) -> gpui::Div {
@@ -218,7 +220,7 @@ pub fn row_with_wrapping(
         cell_frame(column)
             .when(wrap, |cell| cell.overflow_hidden().whitespace_normal())
             .when(!wrap, |cell| cell.truncate())
-            .py(px(9.0))
+            .py(px(CELL_Y))
             .child(
                 div()
                     .min_w_0()
