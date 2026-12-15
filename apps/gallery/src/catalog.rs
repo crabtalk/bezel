@@ -541,6 +541,7 @@ pub const COMPONENTS: &[Group] = &[
             section("slider", "Slider", "crates/ui/src/widgets/controls.rs"),
             section("color-picker", "Color picker", "crates/ui/src/color.rs"),
             section("date-picker", "Date picker", "crates/ui/src/date.rs"),
+            section("icon-picker", "Icon picker", "crates/ui/src/icon_picker.rs"),
         ],
     },
     Group {

@@ -90,6 +90,18 @@ impl Icon {
         }
     }
 
+    /// The glyph Lucide names `name` (`"rocket"`), among the enabled
+    /// categories: what an app stores for a mark someone picked. Nothing for a
+    /// name no enabled category files. It reads [`CATEGORIES`], so it links
+    /// every enabled glyph into the binary.
+    pub fn named(name: &str) -> Option<Self> {
+        CATEGORIES
+            .iter()
+            .flat_map(|(_, icons)| icons.iter())
+            .find(|(at, _)| *at == name)
+            .map(|(_, glyph)| Self::glyph(glyph))
+    }
+
     /// Art of the app's own, out of the `AssetSource` it registered. The set
     /// cannot cover a product's marks, and a library that took only its own
     /// would be one an app cannot put its logo in.

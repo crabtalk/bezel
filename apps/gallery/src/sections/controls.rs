@@ -204,6 +204,64 @@ impl Gallery {
                     .into_any_element()
             }
 
+            "icon-picker" => {
+                let open =
+                    self.controls.icon_menu.is_open() || self.controls.icon_menu.is_closing();
+                let mark = self
+                    .controls
+                    .icon
+                    .as_deref()
+                    .and_then(ui::icons::Icon::named)
+                    .unwrap_or(ui::icons::Icon::glyph(ui::icons::glyph::Users));
+                section
+                    .child(hint(
+                        &theme,
+                        "type to search every glyph by name, arrows move through \
+                         the grid, return takes one, and reset goes back to the \
+                         default.",
+                    ))
+                    .child(
+                        div().relative().child(
+                            popover::trigger_press(
+                                div()
+                                    .id("icon-trigger")
+                                    .size(px(32.0))
+                                    .flex()
+                                    .items_center()
+                                    .justify_center()
+                                    .rounded(px(Theme::control_radius()))
+                                    .cursor_pointer()
+                                    .hover(|el| el.bg(theme.element_hover))
+                                    .child(theme.icon(mark))
+                                    .on_click(cx.listener(|view, _, window, cx| {
+                                        if view.controls.icon_menu.take_press_was_open() {
+                                            popover::close_popup(view, cx, |view: &mut Self| {
+                                                &mut view.controls.icon_menu
+                                            });
+                                        } else {
+                                            view.controls.icon_menu.open(());
+                                            let chosen = view.controls.icon.clone();
+                                            view.controls.icon_picker.update(cx, |picker, cx| {
+                                                picker.reset(chosen, window, cx)
+                                            });
+                                        }
+                                        cx.notify();
+                                    })),
+                                |view: &mut Self| &mut view.controls.icon_menu,
+                                cx,
+                            )
+                            .when(open, |trigger| {
+                                trigger.child(popover::anchored_menu_below(
+                                    "icon-menu",
+                                    self.controls.icon_picker.clone().into_any_element(),
+                                    self.controls.icon_menu.closing_since(),
+                                ))
+                            }),
+                        ),
+                    )
+                    .into_any_element()
+            }
+
             "checkbox-radio" => section
                 .child(hint(
                     &theme,
@@ -808,6 +866,11 @@ pub(crate) struct State {
     pub(crate) swatch: Option<usize>,
     pub(crate) picker: Entity<ui::color::ColorPicker>,
     _picker: gpui::Subscription,
+    /// The glyph the icon picker last answered; `None` draws the default.
+    pub(crate) icon: Option<SharedString>,
+    pub(crate) icon_menu: popover::Popup<()>,
+    pub(crate) icon_picker: Entity<ui::icon_picker::IconPicker>,
+    _icon_picker: gpui::Subscription,
 }
 
 impl State {
@@ -817,6 +880,18 @@ impl State {
             view.controls.swatch = None;
             cx.notify();
         });
+        let icon: Option<SharedString> = Some("rocket".into());
+        let icon_picker = cx.new(|cx| ui::icon_picker::IconPicker::new(icon.clone(), cx));
+        let _icon_picker = cx.subscribe(
+            &icon_picker,
+            |view, _, event: &ui::icon_picker::IconPickerEvent, cx| {
+                if let ui::icon_picker::IconPickerEvent::Picked(name) = event {
+                    view.controls.icon = Some(name.clone());
+                }
+                popover::close_popup(view, cx, |view: &mut Gallery| &mut view.controls.icon_menu);
+                cx.notify();
+            },
+        );
         let labels: Vec<(SharedString, bool)> =
             LABELS.iter().map(|&(name, on)| (name.into(), on)).collect();
         let labels_picker = cx.new(|cx| {
@@ -897,6 +972,10 @@ impl State {
             swatch: Some(7),
             picker,
             _picker,
+            icon,
+            icon_menu: popover::Popup::default(),
+            icon_picker,
+            _icon_picker,
             labels,
             labels_menu: popover::Popup::default(),
             labels_picker,
