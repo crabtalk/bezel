@@ -13,6 +13,7 @@ let picker = cx.new(|cx| Calendar::new(today, cx));
 
 cx.subscribe(&picker, |_, _, event, _| match event {
     CalendarEvent::Selected(date) => { /* the chosen day */ }
+    CalendarEvent::Closed => { /* closed with no day chosen */ }
 })
 .detach();
 ```

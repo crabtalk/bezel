@@ -62,6 +62,8 @@ pub struct Column {
     pub label: SharedString,
     pub width: Width,
     pub align: Align,
+    /// The mark the header draws before the label: what the column holds.
+    pub icon: Option<icons::Icon>,
 }
 
 impl Column {
@@ -70,7 +72,14 @@ impl Column {
             label: label.into(),
             width,
             align: Align::Start,
+            icon: None,
         }
+    }
+
+    /// Draw `icon` before the header's label.
+    pub fn with_icon(mut self, icon: impl Into<icons::Icon>) -> Self {
+        self.icon = Some(icon.into());
+        self
     }
 
     /// Right-align this column — what a number wants, so its digits line up by
@@ -155,6 +164,14 @@ pub fn header_cell(theme: &Theme, column: &Column, sorted: Option<bool>) -> gpui
             theme.text_muted
         })
         .cursor_pointer()
+        .when_some(column.icon.clone(), |cell, icon| {
+            cell.child(
+                icons::icon(icon)
+                    .size(px(12.0))
+                    .flex_none()
+                    .text_color(theme.text_faint),
+            )
+        })
         .child(div().min_w_0().child(column.label.clone()))
         .when_some(sorted, |cell, ascending| {
             cell.child(
