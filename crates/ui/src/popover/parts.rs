@@ -284,6 +284,31 @@ pub fn dialog_card(theme: &Theme) -> gpui::Div {
         .text_color(theme.text)
 }
 
+/// A [`dialog_card`] in three parts: `title`, `body` and `footer`, the
+/// buttons. Inside a [`modal`] shorter than the card, the title and the footer
+/// keep their height and the body takes what is left and scrolls. `id` names
+/// the body's scroll.
+pub fn dialog(
+    theme: &Theme,
+    id: impl Into<ElementId>,
+    title: impl IntoElement,
+    body: impl IntoElement,
+    footer: impl IntoElement,
+) -> gpui::Div {
+    dialog_card(theme)
+        .min_h_0()
+        .gap(px(12.0))
+        .child(div().flex_none().child(title))
+        .child(
+            crate::scroll::scrolls(
+                div().id(id).flex_1().min_h_0().flex().flex_col(),
+                crate::scroll::Axes::Vertical,
+            )
+            .child(body),
+        )
+        .child(div().flex_none().child(footer))
+}
+
 /// Dialog title.
 pub fn dialog_title(theme: &Theme, title: impl Into<SharedString>) -> gpui::Div {
     div()
