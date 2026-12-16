@@ -210,13 +210,43 @@ pub fn row_with_wrapping(
     cells: Vec<AnyElement>,
     wraps: impl Fn(&Column) -> bool,
 ) -> gpui::Div {
+    let row = div();
+    let row = if let Some(fill) = selected.fill(theme) {
+        row.bg(fill)
+    } else {
+        // The same wash `card_row` uses, so a table and a card list read as one
+        // system rather than two.
+        row.hover(|s| s.bg(theme.element_hover))
+    };
+    body_row(row, theme, columns, first, cells, wraps)
+}
+
+/// One body row of a sheet: [`row_with_wrapping`] with no fill and no hover
+/// wash.
+pub fn sheet_row(
+    theme: &Theme,
+    columns: &[Column],
+    first: bool,
+    cells: Vec<AnyElement>,
+    wraps: impl Fn(&Column) -> bool,
+) -> gpui::Div {
+    body_row(div(), theme, columns, first, cells, wraps)
+}
+
+fn body_row(
+    row: gpui::Div,
+    theme: &Theme,
+    columns: &[Column],
+    first: bool,
+    cells: Vec<AnyElement>,
+    wraps: impl Fn(&Column) -> bool,
+) -> gpui::Div {
     debug_assert_eq!(
         cells.len(),
         columns.len(),
         "a table row must have one cell per column"
     );
-    let mut row = div()
-        .flex()
+    row.flex()
         .flex_row()
         .items_center()
         .w_full()
@@ -224,28 +254,21 @@ pub fn row_with_wrapping(
             row.border_t_1().border_color(theme.border.opacity(0.6))
         })
         .text_style(TextStyle::Callout)
-        .text_color(theme.text);
-    row = if let Some(fill) = selected.fill(theme) {
-        row.bg(fill)
-    } else {
-        // The same wash `card_row` uses, so a table and a card list read as one
-        // system rather than two.
-        row.hover(|s| s.bg(theme.element_hover))
-    };
-    row.children(columns.iter().zip(cells).map(|(column, content)| {
-        let wrap = wraps(column);
-        cell_frame(column)
-            .when(wrap, |cell| cell.overflow_hidden().whitespace_normal())
-            .when(!wrap, |cell| cell.truncate())
-            .py(px(CELL_Y))
-            .child(
-                div()
-                    .min_w_0()
-                    .w_full()
-                    .when(column.align == Align::End, |cell| cell.text_right())
-                    .child(content),
-            )
-    }))
+        .text_color(theme.text)
+        .children(columns.iter().zip(cells).map(|(column, content)| {
+            let wrap = wraps(column);
+            cell_frame(column)
+                .when(wrap, |cell| cell.overflow_hidden().whitespace_normal())
+                .when(!wrap, |cell| cell.truncate())
+                .py(px(CELL_Y))
+                .child(
+                    div()
+                        .min_w_0()
+                        .w_full()
+                        .when(column.align == Align::End, |cell| cell.text_right())
+                        .child(content),
+                )
+        }))
 }
 
 /// One cell of a sheet's index: a column's letter over it, or a row's number
