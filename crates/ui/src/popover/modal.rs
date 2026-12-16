@@ -2,6 +2,9 @@
 
 use super::*;
 
+/// What a [`modal`]'s card leaves of the window above it and below it.
+const DIALOG_MARGIN: f32 = 24.0;
+
 /// Modal/overlay scrim at the *current* appearance, quoted in dark-mode terms
 /// like [`ink`]/[`hairline`] — for callers (`modal`, the attachment lightbox)
 /// that paint from a `deferred`/`anchored` layer with no `Theme`/`cx` in
@@ -17,6 +20,9 @@ pub(crate) fn scrim_alpha(alpha_dark: f32) -> gpui::Hsla {
 /// Full-window modal: dim scrim + centered card with the `dialog-in` entrance.
 /// The scrim swallows clicks; the caller wires its own dismiss/confirm. Binds
 /// no keys, `escape` included.
+/// The card is held to the window's height less a margin above and below. A
+/// [`dialog`] card shrinks to it and scrolls its body; a card that cannot
+/// shrink runs past it.
 /// `viewport` is the window size (an `anchored` layer sizes to its children,
 /// so the scrim needs explicit dimensions). The frost radius matches
 /// [`dialog_card`]'s 16px rounding.
@@ -85,7 +91,15 @@ pub(super) fn modal_with(
             // above and may reach past the card's edge.
             .on_any_mouse_down(on_dismiss)
             .child(crate::cover::cover())
-            .child(motion::dialog_in(id, div().occlude().child(card))),
+            .child(motion::dialog_in(
+                id,
+                div()
+                    .occlude()
+                    .max_h((viewport.height - px(2.0 * DIALOG_MARGIN)).max(px(0.0)))
+                    .flex()
+                    .flex_col()
+                    .child(card),
+            )),
     )
 }
 

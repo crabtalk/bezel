@@ -62,6 +62,8 @@ pub struct Column {
     pub label: SharedString,
     pub width: Width,
     pub align: Align,
+    /// The mark the header draws before the label: what the column holds.
+    pub icon: Option<icons::Icon>,
 }
 
 impl Column {
@@ -70,7 +72,14 @@ impl Column {
             label: label.into(),
             width,
             align: Align::Start,
+            icon: None,
         }
+    }
+
+    /// Draw `icon` before the header's label.
+    pub fn with_icon(mut self, icon: impl Into<icons::Icon>) -> Self {
+        self.icon = Some(icon.into());
+        self
     }
 
     /// Right-align this column — what a number wants, so its digits line up by
@@ -110,6 +119,8 @@ pub fn next_sort(current: Option<Sort>, column: usize) -> Sort {
 /// Horizontal padding on every cell, header and body alike — the one number
 /// that has to agree for columns to line up.
 pub const CELL_X: f32 = 12.0;
+/// Vertical padding on every body cell.
+pub const CELL_Y: f32 = 9.0;
 
 /// The frame. Clipped, so a row's hover wash cannot square off the corners.
 pub fn table(theme: &Theme) -> gpui::Div {
@@ -153,6 +164,14 @@ pub fn header_cell(theme: &Theme, column: &Column, sorted: Option<bool>) -> gpui
             theme.text_muted
         })
         .cursor_pointer()
+        .when_some(column.icon.clone(), |cell, icon| {
+            cell.child(
+                icons::icon(icon)
+                    .size(px(12.0))
+                    .flex_none()
+                    .text_color(theme.text_faint),
+            )
+        })
         .child(div().min_w_0().child(column.label.clone()))
         .when_some(sorted, |cell, ascending| {
             cell.child(
@@ -191,13 +210,43 @@ pub fn row_with_wrapping(
     cells: Vec<AnyElement>,
     wraps: impl Fn(&Column) -> bool,
 ) -> gpui::Div {
+    let row = div();
+    let row = if let Some(fill) = selected.fill(theme) {
+        row.bg(fill)
+    } else {
+        // The same wash `card_row` uses, so a table and a card list read as one
+        // system rather than two.
+        row.hover(|s| s.bg(theme.element_hover))
+    };
+    body_row(row, theme, columns, first, cells, wraps)
+}
+
+/// One body row of a sheet: [`row_with_wrapping`] with no fill and no hover
+/// wash.
+pub fn sheet_row(
+    theme: &Theme,
+    columns: &[Column],
+    first: bool,
+    cells: Vec<AnyElement>,
+    wraps: impl Fn(&Column) -> bool,
+) -> gpui::Div {
+    body_row(div(), theme, columns, first, cells, wraps)
+}
+
+fn body_row(
+    row: gpui::Div,
+    theme: &Theme,
+    columns: &[Column],
+    first: bool,
+    cells: Vec<AnyElement>,
+    wraps: impl Fn(&Column) -> bool,
+) -> gpui::Div {
     debug_assert_eq!(
         cells.len(),
         columns.len(),
         "a table row must have one cell per column"
     );
-    let mut row = div()
-        .flex()
+    row.flex()
         .flex_row()
         .items_center()
         .w_full()
@@ -205,28 +254,44 @@ pub fn row_with_wrapping(
             row.border_t_1().border_color(theme.border.opacity(0.6))
         })
         .text_style(TextStyle::Callout)
-        .text_color(theme.text);
-    row = if let Some(fill) = selected.fill(theme) {
-        row.bg(fill)
-    } else {
-        // The same wash `card_row` uses, so a table and a card list read as one
-        // system rather than two.
-        row.hover(|s| s.bg(theme.element_hover))
-    };
-    row.children(columns.iter().zip(cells).map(|(column, content)| {
-        let wrap = wraps(column);
-        cell_frame(column)
-            .when(wrap, |cell| cell.overflow_hidden().whitespace_normal())
-            .when(!wrap, |cell| cell.truncate())
-            .py(px(9.0))
-            .child(
-                div()
-                    .min_w_0()
-                    .w_full()
-                    .when(column.align == Align::End, |cell| cell.text_right())
-                    .child(content),
-            )
-    }))
+        .text_color(theme.text)
+        .children(columns.iter().zip(cells).map(|(column, content)| {
+            let wrap = wraps(column);
+            cell_frame(column)
+                .when(wrap, |cell| cell.overflow_hidden().whitespace_normal())
+                .when(!wrap, |cell| cell.truncate())
+                .py(px(CELL_Y))
+                .child(
+                    div()
+                        .min_w_0()
+                        .w_full()
+                        .when(column.align == Align::End, |cell| cell.text_right())
+                        .child(content),
+                )
+        }))
+}
+
+/// One cell of a sheet's index: a column's letter over it, or a row's number
+/// beside it. `selected` while the selection reaches its column or row.
+pub fn index_cell(theme: &Theme, label: impl Into<SharedString>, selected: bool) -> gpui::Div {
+    div()
+        .flex()
+        .flex_none()
+        .items_center()
+        .justify_center()
+        .overflow_hidden()
+        .bg(if selected {
+            theme.accent.opacity(0.14)
+        } else {
+            ink(0.03)
+        })
+        .text_style(TextStyle::Caption)
+        .text_color(if selected {
+            theme.accent
+        } else {
+            theme.text_faint
+        })
+        .child(label.into())
 }
 
 fn cell_frame(column: &Column) -> gpui::Div {

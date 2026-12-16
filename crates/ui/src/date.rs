@@ -290,6 +290,9 @@ pub fn bindings() -> Vec<KeyBinding> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum CalendarEvent {
     Selected(Date),
+    /// The month grid closed with no day chosen: Escape, a press outside it,
+    /// or a second press on the face.
+    Closed,
 }
 
 pub struct Calendar {
@@ -351,12 +354,14 @@ impl Calendar {
         // click is the dismissal, not a fresh open.
         if self.menu.take_press_was_open() {
             self.close(cx);
+            cx.emit(CalendarEvent::Closed);
         } else {
             self.open(window, cx);
         }
     }
 
-    fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// Open the month grid on the selected day, or today, and take focus.
+    pub fn open(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         // Reopening lands where the value is, not where you last wandered.
         self.cursor = self.selected.unwrap_or(self.today);
         self.menu.open(());
@@ -404,7 +409,10 @@ impl Calendar {
     }
 
     fn dismiss(&mut self, _: &Dismiss, _: &mut Window, cx: &mut Context<Self>) {
-        self.close(cx);
+        if self.menu.is_open() {
+            self.close(cx);
+            cx.emit(CalendarEvent::Closed);
+        }
     }
 
     fn card(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
@@ -417,7 +425,10 @@ impl Calendar {
             .gap(px(6.0))
             .flex()
             .flex_col()
-            .on_mouse_down_out(cx.listener(|calendar, _, _, cx| calendar.close(cx)))
+            .on_mouse_down_out(cx.listener(|calendar, _, _, cx| {
+                calendar.close(cx);
+                cx.emit(CalendarEvent::Closed);
+            }))
             .child(
                 div()
                     .flex()

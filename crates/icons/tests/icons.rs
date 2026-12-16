@@ -141,3 +141,18 @@ fn an_icon_erases_where_the_drawing_came_from() {
     assert_eq!(Icon::asset("brand/mark.svg").data(), None);
     assert_eq!(Icon::file("/tmp/mark.svg").data(), None);
 }
+
+#[test]
+fn a_glyph_is_found_by_its_lucide_name() {
+    assert_eq!(
+        Icon::named("rocket"),
+        Some(Icon::glyph(icons::glyph::Rocket))
+    );
+    assert_eq!(Icon::named("no-such-glyph"), None);
+    let set: &[(&str, icons::Icons)] = &[("Ship", &[("rocket", icons::glyph::Rocket)])];
+    assert_eq!(
+        Icon::named_in(set, "rocket"),
+        Some(Icon::glyph(icons::glyph::Rocket))
+    );
+    assert_eq!(Icon::named_in(set, "users"), None);
+}

@@ -32,6 +32,7 @@ pub mod focus;
 pub mod fonts;
 pub mod history;
 pub mod hover_card;
+pub mod icon_picker;
 pub mod input;
 pub mod keys;
 pub mod list;
@@ -95,7 +96,7 @@ pub fn init(mode: theme::appearance::AppearanceMode, cx: &mut App) -> gpui::Resu
 
 /// The key bindings and globals of the components that have them: focus
 /// traversal and activation, text fields, menus, the palette, comboboxes,
-/// multi-selects, the date picker, the menubar and trees. Without them a
+/// multi-selects, the icon picker, the date picker, the menubar and trees. Without them a
 /// focused component ignores its keys.
 pub fn init_components(cx: &mut App) {
     focus::init(cx);
@@ -104,6 +105,7 @@ pub fn init_components(cx: &mut App) {
     palette::init(cx);
     combobox::init(cx);
     multi_select::init(cx);
+    icon_picker::init(cx);
     date::init(cx);
     menubar::init(cx);
     tree::init(cx);

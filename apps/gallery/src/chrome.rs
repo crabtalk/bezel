@@ -3,6 +3,29 @@
 use crate::*;
 use theme::AppExt as _;
 
+/// The files the gallery's dialog lists: enough that the dialog runs past a
+/// short window and its body scrolls.
+const DISCARDED: [&str; 18] = [
+    "crates/ui/src/popover/modal.rs",
+    "crates/ui/src/popover/parts.rs",
+    "crates/ui/src/surface.rs",
+    "crates/ui/src/scroll.rs",
+    "crates/ui/src/menu.rs",
+    "crates/ui/src/combobox.rs",
+    "crates/ui/src/multi_select.rs",
+    "crates/ui/src/icon_picker.rs",
+    "crates/ui/src/palette.rs",
+    "crates/theme/src/theme/layout.rs",
+    "crates/theme/src/theme/colors.rs",
+    "crates/motion/src/lib.rs",
+    "crates/icons/src/lib.rs",
+    "apps/gallery/src/chrome.rs",
+    "apps/gallery/src/catalog.rs",
+    "apps/gallery/src/sections/controls.rs",
+    "crates/bezel/docs/dialog.md",
+    "README.md",
+];
+
 impl Gallery {
     /// The navigation rail: every component, one row each, the current one
     /// carrying the same selected wash a menu row does — this is the library
@@ -488,47 +511,49 @@ impl Render for Gallery {
                 root.child(popover::modal(
                     "gallery-dialog",
                     window.viewport_size(),
-                    popover::dialog_card(&theme)
-                        .gap(px(12.0))
-                        .child(popover::dialog_title(&theme, "Discard changes?"))
-                        .child(popover::dialog_body(
-                            &theme,
-                            "This cannot be undone. The working tree keeps whatever \
-                             you have not saved.",
-                        ))
-                        .child(
-                            div()
-                                .mt(px(4.0))
-                                .flex()
-                                .flex_row()
-                                .justify_end()
-                                .gap(px(8.0))
-                                .child(
-                                    div()
-                                        .id("dialog-cancel")
-                                        .on_click(
-                                            cx.listener(|view, _, _, cx| view.close_dialog(cx)),
-                                        )
-                                        .child(theme.button(
-                                            "Cancel",
-                                            ButtonStyle::Ghost,
-                                            Some(Fade::new(view, "g-dialog-no")),
-                                        )),
-                                )
-                                .child(
-                                    div()
-                                        .id("dialog-confirm")
-                                        .on_click(
-                                            cx.listener(|view, _, _, cx| view.close_dialog(cx)),
-                                        )
-                                        .child(theme.button(
-                                            "Discard",
-                                            ButtonStyle::Destructive,
-                                            None,
-                                        )),
-                                ),
-                        )
-                        .into_any_element(),
+                    popover::dialog(
+                        &theme,
+                        "gallery-dialog-body",
+                        popover::dialog_title(&theme, "Discard changes?"),
+                        div()
+                            .flex()
+                            .flex_col()
+                            .gap(px(8.0))
+                            .child(popover::dialog_body(
+                                &theme,
+                                "This cannot be undone. The working tree keeps whatever \
+                                 you have not saved. These files lose their changes:",
+                            ))
+                            .children(DISCARDED.iter().map(|path| {
+                                div()
+                                    .text_style(TextStyle::Callout)
+                                    .text_color(theme.text_muted)
+                                    .child(*path)
+                            })),
+                        div()
+                            .mt(px(4.0))
+                            .flex()
+                            .flex_row()
+                            .justify_end()
+                            .gap(px(8.0))
+                            .child(
+                                div()
+                                    .id("dialog-cancel")
+                                    .on_click(cx.listener(|view, _, _, cx| view.close_dialog(cx)))
+                                    .child(theme.button(
+                                        "Cancel",
+                                        ButtonStyle::Ghost,
+                                        Some(Fade::new(view, "g-dialog-no")),
+                                    )),
+                            )
+                            .child(
+                                div()
+                                    .id("dialog-confirm")
+                                    .on_click(cx.listener(|view, _, _, cx| view.close_dialog(cx)))
+                                    .child(theme.button("Discard", ButtonStyle::Destructive, None)),
+                            ),
+                    )
+                    .into_any_element(),
                     cx.listener(|view, _, _, cx| view.close_dialog(cx)),
                 ))
             })
