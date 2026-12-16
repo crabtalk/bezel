@@ -76,3 +76,12 @@ fn a_column_is_left_aligned_until_told_otherwise() {
     assert_eq!(column.align, Align::Start);
     assert_eq!(column.align_end().align, Align::End);
 }
+
+#[test]
+fn letters_run_a_to_z_then_two_letters() {
+    let names: Vec<_> = [0, 1, 25, 26, 27, 51, 52, 701, 702]
+        .into_iter()
+        .map(|index| letter(index).to_string())
+        .collect();
+    assert_eq!(names, ["A", "B", "Z", "AA", "AB", "AZ", "BA", "ZZ", "AAA"]);
+}
