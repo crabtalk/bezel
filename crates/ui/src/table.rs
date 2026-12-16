@@ -248,20 +248,6 @@ pub fn row_with_wrapping(
     }))
 }
 
-/// A sheet's name for the column at `index`, from 0: `A` to `Z`, then `AA`,
-/// `AB` and on.
-pub fn letter(index: usize) -> SharedString {
-    let mut name = Vec::new();
-    let mut n = index + 1;
-    while n > 0 {
-        n -= 1;
-        name.push(b'A' + (n % 26) as u8);
-        n /= 26;
-    }
-    name.reverse();
-    String::from_utf8(name).unwrap_or_default().into()
-}
-
 /// One cell of a sheet's index: a column's letter over it, or a row's number
 /// beside it. `selected` while the selection reaches its column or row.
 pub fn index_cell(theme: &Theme, label: impl Into<SharedString>, selected: bool) -> gpui::Div {
