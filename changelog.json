@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.3.1",
+    "date": "2026-12-16",
+    "summary": "An icon picker over the Lucide glyphs, the pieces of a sheet for tables, and modal dialogs held to the window's height.",
+    "new": [
+      "`icon_picker::IconPicker`: a grid of glyphs under a query field, over the sections of glyphs its host gives it, emitting `IconPickerEvent` with the glyph taken, by name. `icon_picker::init` installs its keys.",
+      "`Icon::named(name)` answers the glyph Lucide names `name` among the enabled categories, and `Icon::named_in(set, name)` the one in `set`.",
+      "`table::Column::with_icon` draws a mark before a header's label.",
+      "`table::index_cell`: a sheet's column letter or row number, marked while the selection reaches its column or row.",
+      "`table::sheet_row`: a body row with no fill and no hover wash.",
+      "`table::CELL_Y`: the vertical padding of every body cell.",
+      "`Calendar::open` opens the month grid on the selected day, or today, and takes focus. `CalendarEvent::Closed` reports the grid closed with no day chosen.",
+      "`popover::dialog`: a dialog card in three parts, title, body and buttons."
+    ],
+    "changed": [
+      "A `modal`'s card is held to the window's height less a margin above and below. A `dialog` card shrinks to it and scrolls its body, its title and buttons kept in view."
+    ]
+  },
+  {
     "version": "0.3.0",
     "date": "2026-12-12",
     "summary": "Bezel builds on bezel-gpui 0.4, published from crabtalk/gpui, and the macOS browser shows its page as a GPUI native view.",
