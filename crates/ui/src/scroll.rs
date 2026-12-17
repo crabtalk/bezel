@@ -9,7 +9,8 @@
 //! bezel app has no way to show how far down it is. That is [`scrollbar`]: an
 //! overlay the caller lays over its own pane, because a wrapper that swallowed
 //! the content would have to re-implement layout for it. Nesting two panes is
-//! [`claim_wheel`]'s business.
+//! [`claim_wheel`]'s business, and a surface whose rows and columns scroll in
+//! different elements is [`take_sideways`]'.
 //!
 //! ```ignore
 //! div().relative()                                  // the bar is absolute in here
@@ -43,6 +44,7 @@ mod drift;
 mod follow;
 pub(crate) mod overlay;
 mod scroller;
+mod sideways;
 
 pub use bar::*;
 pub use claim::*;
@@ -50,6 +52,7 @@ pub use drift::*;
 pub use follow::*;
 pub use overlay::{Overlay, Viewport, Visibility};
 pub use scroller::Scroller;
+pub use sideways::*;
 
 use std::{cell::Cell, ops::Range, rc::Rc, time::Duration};
 
