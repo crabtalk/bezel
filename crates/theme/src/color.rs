@@ -313,17 +313,3 @@ pub fn over(top: Hsla, under: Hsla) -> Hsla {
     let (h, s, l) = rgb_to_hsl(mix(tr, ur), mix(tg, ug), mix(tb, ub));
     hsla(h, s, l, a)
 }
-
-/// Linear per-component mix of two colors (paint helper for the gradient spinner).
-pub fn mix(a: Hsla, b: Hsla, t: f32) -> Hsla {
-    let t = t.clamp(0.0, 1.0);
-    let lerp = |x: f32, y: f32| x + (y - x) * t;
-    // Mix through hue naively — both spinner endpoints sit close enough on the
-    // wheel that shortest-arc handling isn't needed for our palette.
-    hsla(
-        lerp(a.h, b.h),
-        lerp(a.s, b.s),
-        lerp(a.l, b.l),
-        lerp(a.a, b.a),
-    )
-}

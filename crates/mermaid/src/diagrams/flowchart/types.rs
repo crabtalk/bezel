@@ -13,9 +13,6 @@ use crate::{
     svg::edges::Marker,
 };
 
-/// A parsed flowchart: the database the parser fills.
-pub type FlowchartModel = super::db::FlowDb;
-
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum LabelType {

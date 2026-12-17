@@ -486,12 +486,15 @@ pub(super) fn painted_text(
                     gpui::size(side, side),
                 );
                 let radius = gpui::Corners::all(side / 4.0);
-                if let Some(data) = mention.glyph.as_ref().and_then(|glyph| glyph.data()) {
-                    let path = SharedString::from(format!("markdown-glyph-{:p}", data.as_ptr()));
+                if let Some((data, key)) = mention
+                    .glyph
+                    .as_ref()
+                    .and_then(|glyph| glyph.data().zip(glyph.key()))
+                {
                     window
                         .paint_svg(
                             icon,
-                            path,
+                            key,
                             Some(data),
                             gpui::TransformationMatrix::unit(),
                             icon_color,

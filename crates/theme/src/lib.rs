@@ -54,7 +54,7 @@ pub use selection::Selection;
 
 pub use color::{
     LEGIBLE, contrast_ratio, flatten, grey, hsl_to_rgb, ink_over, kept, legible, legible_on,
-    lightness, mix, mix_oklab, neutral, oklch, oklch_to_srgb, over, relative_luminance, rgb_to_hsl,
+    lightness, mix_oklab, neutral, oklch, oklch_to_srgb, over, relative_luminance, rgb_to_hsl,
     stack, tint,
 };
 pub use paint::{

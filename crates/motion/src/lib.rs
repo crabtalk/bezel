@@ -22,9 +22,9 @@
 //!
 //! translateY is implemented as a relative-position `top` inset: taffy applies
 //! relative insets after layout, so — like a CSS transform — siblings never move.
-//! gpui has no scale transform for `div`s at the pinned rev (only `svg`
-//! transformations), so `menu-in`/`dialog-in` approximate their scale component
-//! with fade + translate.
+//! gpui has no scale transform for `div`s (only `svg` transformations), so
+//! `menu-in`/`dialog-in` approximate their scale component with fade +
+//! translate.
 
 use std::{
     cell::RefCell,
@@ -462,7 +462,7 @@ pub const COLLAPSE: MotionSpec = MotionSpec::new(180, EASE_OUT);
 /// ease-out, for a move the reader caused rather than one they are dragging.
 pub const LAYOUT: MotionSpec = MotionSpec::new(200, EASE_OUT);
 /// Diff-pane chevron rotate: 200ms (§1.11; approximated as a crossfade — gpui
-/// divs have no rotation transform at the pinned rev, same caveat as scale).
+/// divs have no rotation transform).
 pub const CHEVRON: MotionSpec = MotionSpec::new(200, EASE);
 /// Rail-tick / scroll-to-row glide: 500ms ease-in-out over the whole distance
 /// (Electron parity — the original rail rode the browser's native smooth
@@ -561,7 +561,7 @@ where
 // functions); this crate animates them with gpui.
 pub use crate::phase::{
     ORB_BLOOM_RINGS, ORB_RING_DOT, ORB_RING_DOTS, ORB_RING_RADIUS, ORB_SEATS, ORBS,
-    PULSE_MIN_OPACITY, PULSE_MIN_SCALE, PULSE_STAGGER, gspin_opacity, orb_bloom_opacity,
+    PULSE_MIN_OPACITY, PULSE_MIN_SCALE, PULSE_STAGGER, gspin_opacity, lerp, orb_bloom_opacity,
     orb_bloom_radius, orb_converge_radius, orb_drift, orb_glow, orb_opacity, orb_ring_seat,
     orb_size, pulse_opacity, pulse_scale, pulse_wave, staggered_phase,
 };
@@ -572,11 +572,6 @@ pub use crate::phase::{
 pub fn matrix_wave(raw_delta: f32, wave_index: usize, wave_count: usize) -> f32 {
     let count = wave_count.max(1) as f32;
     pulse_wave(staggered_phase(raw_delta, wave_index, 1.0 / count))
-}
-
-/// Linear interpolation (layout tweens).
-pub fn lerp(from: f32, to: f32, t: f32) -> f32 {
-    from + (to - from) * t
 }
 
 // ---------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-use ui::tabs::{Side, Strip};
+use ui::tabs::Strip;
 
 fn strip(tabs: &[&str]) -> Strip<String> {
     tabs.iter().map(|tab| tab.to_string()).collect()
@@ -200,11 +200,4 @@ fn a_carry_stops_at_the_ends_and_at_what_it_cannot_measure() {
 
     let (passed, _) = strip.carry(&"b".into(), 500.0, width("b"));
     assert!(passed.is_empty());
-}
-
-#[test]
-fn a_drop_marks_the_edge_it_lands_on() {
-    assert_eq!(Side::of(0, 2), Some(Side::Trailing));
-    assert_eq!(Side::of(2, 0), Some(Side::Leading));
-    assert_eq!(Side::of(1, 1), None);
 }

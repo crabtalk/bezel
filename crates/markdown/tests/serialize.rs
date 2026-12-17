@@ -145,9 +145,7 @@ fn a_hash_reference_is_not_escaped() {
 #[test]
 fn a_heading_in_body_text_is_escaped() {
     let doc = Doc {
-        blocks: vec![Block::new(BlockKind::Paragraph(Text::plain(
-            "# not a heading",
-        )))],
+        blocks: vec![Block::new(BlockKind::Paragraph(Text::plain("# not a heading"))).into()],
     };
     let text = serialize(&doc);
     assert_eq!(text, "\\# not a heading");
@@ -165,7 +163,7 @@ fn block_syntax_opening_a_heading_is_not_escaped() {
 fn text_that_looks_like_a_list_is_escaped() {
     for body in ["- item", "1. item", "> quote", "+ item"] {
         let doc = Doc {
-            blocks: vec![Block::new(BlockKind::Paragraph(Text::plain(body)))],
+            blocks: vec![Block::new(BlockKind::Paragraph(Text::plain(body))).into()],
         };
         assert_eq!(parse(&serialize(&doc)), doc, "{body:?} did not survive");
     }
@@ -174,11 +172,14 @@ fn text_that_looks_like_a_list_is_escaped() {
 #[test]
 fn code_containing_a_fence_gets_a_longer_one() {
     let doc = Doc {
-        blocks: vec![Block::new(BlockKind::Code {
-            language: None,
-            code: Text::plain("```\nnested\n```"),
-            height: None,
-        })],
+        blocks: vec![
+            Block::new(BlockKind::Code {
+                language: None,
+                code: Text::plain("```\nnested\n```"),
+                height: None,
+            })
+            .into(),
+        ],
     };
     assert_eq!(parse(&serialize(&doc)), doc);
 }
@@ -214,11 +215,14 @@ fn a_destination_with_a_space_keeps_its_angles() {
     // bare, the destination ends at the space and the whole block comes back
     // as a line of text.
     let doc = Doc {
-        blocks: vec![Block::new(BlockKind::Image {
-            url: "/My Notes/shot.png".to_string(),
-            alt: Text::plain("alt".to_string()),
-            width: None,
-        })],
+        blocks: vec![
+            Block::new(BlockKind::Image {
+                url: "/My Notes/shot.png".to_string(),
+                alt: Text::plain("alt".to_string()),
+                width: None,
+            })
+            .into(),
+        ],
     };
     assert_eq!(serialize(&doc), "![alt](</My Notes/shot.png>)");
     assert_eq!(parse(&serialize(&doc)), doc);
@@ -228,14 +232,14 @@ fn a_destination_with_a_space_keeps_its_angles() {
 fn a_destination_survives_whatever_it_holds() {
     for url in ["a b", "a(b", "a)b", "a\\b", "<a>", "a b(c"] {
         let doc = Doc {
-            blocks: vec![Block::new(BlockKind::Paragraph(Text::link(url)))],
+            blocks: vec![Block::new(BlockKind::Paragraph(Text::link(url))).into()],
         };
         assert_eq!(parse(&serialize(&doc)), doc, "{url:?} did not survive");
     }
     // The one thing neither spelling holds: raw, it would end the
     // destination the same way a space does.
     let doc = Doc {
-        blocks: vec![Block::new(BlockKind::Paragraph(Text::link("a\nb")))],
+        blocks: vec![Block::new(BlockKind::Paragraph(Text::link("a\nb"))).into()],
     };
     assert!(serialize(&doc).contains("<a%0Ab>"));
 }
@@ -317,7 +321,11 @@ fn normalize_keeps_an_alert_with_no_body() {
     assert_eq!(serialize(&doc), "> [!TIP]");
 
     let mut plain = Doc {
-        blocks: vec![Block::new(BlockKind::Paragraph(Text::default())).quoted(Quoted::default())],
+        blocks: vec![
+            Block::new(BlockKind::Paragraph(Text::default()))
+                .quoted(Quoted::default())
+                .into(),
+        ],
     };
     plain.normalize();
     assert!(plain.blocks.is_empty());

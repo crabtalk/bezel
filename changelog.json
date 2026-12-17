@@ -1,5 +1,32 @@
 [
   {
+    "version": "0.3.2",
+    "date": "2026-12-17",
+    "summary": "Bezel builds on bezel-gpui 0.4.1, the editor stops copying the whole document per edit, and the chart and blocks crates are gone.",
+    "new": [
+      "`scroll::take_sideways(handle, state)` with `scroll::SidewaysState`: laid over a surface where a `gpui::list` scrolls down and clipped elements scroll sideways, it is the one writer of their shared `ScrollHandle`, one axis per gesture.",
+      "`markdown::SharedBlock`: a `Block` shared between the documents holding it, copied when written through while another holds it.",
+      "`markdown::doc::Doc::replaced_run(new)`: the run of blocks that differs between two documents.",
+      "`ui::input::Blink`: the caret blink a `TextField` and the editor share.",
+      "`ui::input::Edit::is_empty`.",
+      "`Icon::key`: a glyph's cache key, its static SVG text."
+    ],
+    "changed": [
+      "Breaking: `markdown::Doc::blocks` is a `Vec<SharedBlock>`. Build one from a `Block` with `.into()`; read and write through `Deref`/`DerefMut`.",
+      "Breaking: `editor::History::record`, `undo` and `redo` take and answer `Rc<Doc>`, and `Step::doc` is an `Rc<Doc>`.",
+      "Breaking: removed `blocks` and `chart`, along with the gallery's Charts page. `markdown::AppExt::set_block_renderer` stays.",
+      "Breaking: removed `popover::anchored_menu_above_at`, `menu_section`, `dialog_field`, `error_row`, `key_hint`, `key_hint_pair`, `modal_glass`, `drag::file_drop_wash`, `window::resting_fill`, `CommandPalette::query_text`, `tabs::drop_mark` and `tabs::Side`, `Button::hover_fade`, `TextField::with_mono`, `DatePicker::with_week_start` (weeks start on Monday), `theme::color::mix` and `syntax::document::Document`.",
+      "Depends on `bezel-gpui` 0.4.1, and on `usvg` and `resvg` 0.49, the versions gpui draws with. `bezel-markdown` builds `usvg`, `resvg`, `image` and `rustybuzz` only under its `mermaid` feature.",
+      "A code fence's highlighting is cached by its code, language and highlighter, and a block's hash is kept until the block changes.",
+      "The markdown picture cache holds the 64 pictures painted most recently.",
+      "Scrollbars share one thumb and fade: the list's thumb takes the scroll bar's ink, and the horizontal overlay's darkens while dragged.",
+      "The disclosure chevron is one glyph turned a quarter when expanded."
+    ],
+    "fixed": [
+      "A source view's edit diff no longer splits a character."
+    ]
+  },
+  {
     "version": "0.3.1",
     "date": "2026-12-16",
     "summary": "An icon picker over the Lucide glyphs, the pieces of a sheet for tables, and modal dialogs held to the window's height.",

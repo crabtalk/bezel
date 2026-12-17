@@ -4,7 +4,10 @@ fn kinds(source: &str) -> Vec<(u8, BlockKind)> {
     parse(source)
         .blocks
         .into_iter()
-        .map(|b| (b.indent, b.kind))
+        .map(|b| {
+            let b = Block::from(b);
+            (b.indent, b.kind)
+        })
         .collect()
 }
 

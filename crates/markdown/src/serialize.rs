@@ -12,7 +12,7 @@
 //! they would actually mean something.
 
 use crate::{
-    doc::{Align, Block, BlockKind, Doc, Mark, Part, Run, Text},
+    doc::{Align, Block, BlockKind, Doc, Mark, Part, Run, SharedBlock, Text},
     marks::Marks,
     select::Cursor,
 };
@@ -58,7 +58,7 @@ pub(crate) struct Place {
 }
 
 impl Layout {
-    pub(crate) fn of(blocks: &[Block]) -> Self {
+    pub(crate) fn of(blocks: &[SharedBlock]) -> Self {
         let mut at = Vec::with_capacity(blocks.len());
         let mut previous: Option<u8> = None;
         let mut runs = crate::doc::Runs::default();
@@ -83,7 +83,7 @@ impl Layout {
     /// that stands as it did.
     pub(crate) fn respliced(
         &self,
-        blocks: &[Block],
+        blocks: &[SharedBlock],
         removed: std::ops::Range<usize>,
         added: usize,
     ) -> Self {
@@ -132,7 +132,7 @@ impl Layout {
 ///
 /// A block that is not written writes nothing and takes no gap.
 pub(crate) fn write_range(
-    blocks: &[Block],
+    blocks: &[SharedBlock],
     layout: &Layout,
     range: std::ops::Range<usize>,
     marks: &Marks,
@@ -147,7 +147,7 @@ pub(crate) fn write_range(
 /// Block `ix` and the gap after it, as [`write_range`] writes them.
 pub(crate) fn write_one(
     out: &mut String,
-    blocks: &[Block],
+    blocks: &[SharedBlock],
     layout: &Layout,
     ix: usize,
     marks: &Marks,
@@ -160,7 +160,7 @@ pub(crate) fn write_one(
 pub(crate) fn write_one_as(
     out: &mut String,
     block: &Block,
-    blocks: &[Block],
+    blocks: &[SharedBlock],
     layout: &Layout,
     ix: usize,
     marks: &Marks,
@@ -171,7 +171,12 @@ pub(crate) fn write_one_as(
 }
 
 /// The gap [`write_one`] writes after block `ix`, alone.
-pub(crate) fn write_gap_after(out: &mut String, blocks: &[Block], layout: &Layout, ix: usize) {
+pub(crate) fn write_gap_after(
+    out: &mut String,
+    blocks: &[SharedBlock],
+    layout: &Layout,
+    ix: usize,
+) {
     let Some(place) = layout.at[ix] else { return };
     let next = (ix + 1..blocks.len()).find_map(|next| layout.at[next].map(|at| (next, at)));
     match next {

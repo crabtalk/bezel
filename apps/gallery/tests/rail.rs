@@ -1,4 +1,4 @@
-use gallery::{PLANNED_BODIES, Section, TABS};
+use gallery::{Section, TABS};
 
 fn all_sections() -> impl Iterator<Item = &'static Section> {
     TABS.iter()
@@ -29,10 +29,7 @@ fn every_section_names_a_file_that_exists() {
         .and_then(|apps| apps.parent())
         .expect("workspace root");
     for section in all_sections() {
-        let Some(source) = section.source else {
-            continue;
-        };
-        let path = root.join(source);
+        let path = root.join(section.source);
         assert!(
             path.exists(),
             "{} points at {}, which does not exist",
@@ -40,28 +37,4 @@ fn every_section_names_a_file_that_exists() {
             path.display()
         );
     }
-}
-
-/// The rail and [`Gallery::section_body`] have to agree on what is unbuilt.
-/// Both directions bite: a `planned()` row with no arm renders a blank
-/// page, and a component that gets built but keeps its TODO arm documents
-/// itself as missing while sitting right there in the crate.
-///
-/// Both sides are empty as of the pagination commit — every row has a
-/// source. That is the assertion passing, not the assertion being vacuous:
-/// the day something is planned again, it has to be declared on both sides
-/// or this fails.
-#[test]
-fn planned_rows_and_todo_pages_agree() {
-    let mut rows: Vec<_> = all_sections()
-        .filter(|section| section.source.is_none())
-        .map(|section| section.key)
-        .collect();
-    let mut pages = PLANNED_BODIES.to_vec();
-    rows.sort_unstable();
-    pages.sort_unstable();
-    assert_eq!(
-        rows, pages,
-        "rail rows without a source must match the TODO pages exactly"
-    );
 }

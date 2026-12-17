@@ -1,7 +1,7 @@
 use super::*;
 use crate::AppExt as _;
 use std::rc::Rc;
-use ui::{AppExt as _, context_menu::SecondaryPress as _};
+use ui::context_menu::SecondaryPress as _;
 
 impl Render for Editor {
     fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
@@ -13,14 +13,8 @@ impl Render for Editor {
         let focused = self.focus_handle.is_focused(window);
         // The only place the blink starts: `caret_moved` drops the task, so the
         // next render brings it back in phase, lit beat first.
-        if focused && cx.caret_blink() {
-            if self.blink.is_none() {
-                self.start_blink(cx);
-            }
-        } else {
-            self.blink = None;
-            self.caret_on = true;
-        }
+        self.blink
+            .run(focused, |editor: &mut Self| &mut editor.blink, cx);
         let selection = focused.then_some(self.selection);
         // The source line a reveal owed in source mode lands on.
         let reveal_line = match self.mode {
@@ -402,9 +396,7 @@ impl Render for Editor {
                     el
                 }
             })
-            // No focus ring. A ring says *widget*, and a document is not one —
-            // the caret already paints only while focused, so a box around the
-            // whole page is a second, louder signal for the same fact.
+            // No focus ring; the caret paints only while focused.
             .relative()
             .child(input)
             // A height drag holds the resize cursor wherever the pointer
@@ -435,7 +427,7 @@ impl Render for Editor {
                             self.source_view(),
                             markdown::Editing {
                                 selection,
-                                caret_on: self.caret_on,
+                                caret_on: self.blink.on,
                                 layouts: Some(&self.layouts),
                                 annotations: &self.annotations(),
                                 keep: if self.reveal.is_some() {
@@ -454,7 +446,7 @@ impl Render for Editor {
                             &self.doc,
                             markdown::Editing {
                                 selection,
-                                caret_on: self.caret_on,
+                                caret_on: self.blink.on,
                                 layouts: Some(&self.layouts),
                                 annotations: &self.annotations(),
                                 placeholder: if focused {

@@ -3,7 +3,7 @@
 use std::{ops::Range, rc::Rc};
 
 use crate::{
-    doc::{Block, BlockKind, Doc},
+    doc::{Block, BlockKind, Doc, SharedBlock},
     marks::Marks,
     parse::{parse_at_many, parse_ranges_with, parse_with},
     select::Cursor,
@@ -26,7 +26,7 @@ pub struct Synced {
     text: String,
     doc: Rc<Doc>,
     /// `doc`'s blocks with their texts normalized: what is written.
-    written: Vec<Block>,
+    written: Vec<SharedBlock>,
     layout: Layout,
     ranges: Vec<Range<usize>>,
     marks: Marks,
@@ -72,19 +72,12 @@ impl Synced {
         }
         let (old, new) = (&self.doc.blocks, &doc.blocks);
         let (n_old, n_new) = (old.len(), new.len());
-        let p = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-        if p == n_old && p == n_new {
+        let (gone, came) = self.doc.replaced_run(&doc);
+        if gone.is_empty() && came.is_empty() {
             self.doc = doc;
             return;
         }
-        let room = n_old.min(n_new) - p;
-        let q = old
-            .iter()
-            .rev()
-            .zip(new.iter().rev())
-            .take(room)
-            .take_while(|(a, b)| a == b)
-            .count();
+        let (p, q) = (gone.start, n_old - gone.end);
         let changed = new[p..n_new - q].iter().cloned().map(|mut block| {
             block.normalize_text();
             block
@@ -755,7 +748,7 @@ fn gap_start(text: &str, ranges: &[Range<usize>], ix: usize) -> Option<usize> {
 }
 
 /// `blocks` as the parser would read them back once written.
-fn normalized(blocks: &[Block], marks: &Marks) -> Doc {
+fn normalized(blocks: &[SharedBlock], marks: &Marks) -> Doc {
     let mut doc = Doc {
         blocks: blocks.to_vec(),
     };
@@ -776,7 +769,7 @@ fn keep_trailing_newlines(was: &str, out: &mut String, chunks: &mut [Range<usize
     }
 }
 
-fn renumber(blocks: &mut Vec<Block>) {
+fn renumber(blocks: &mut Vec<SharedBlock>) {
     let mut doc = Doc {
         blocks: std::mem::take(blocks),
     };

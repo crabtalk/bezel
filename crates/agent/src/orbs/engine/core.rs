@@ -105,11 +105,6 @@ impl Proj {
 }
 
 #[inline]
-pub fn lerp(a: f32, b: f32, f: f32) -> f32 {
-    a + (b - a) * f
-}
-
-#[inline]
 pub fn frac(x: f32) -> f32 {
     x - x.floor()
 }

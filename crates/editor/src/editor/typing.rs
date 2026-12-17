@@ -606,7 +606,7 @@ impl Editor {
             let indent = this.doc.blocks.get(at).map_or(0, |block| block.indent);
             this.doc.edit().blocks.insert(
                 insert_at,
-                Block::at(BlockKind::Paragraph(Text::default()), indent),
+                Block::at(BlockKind::Paragraph(Text::default()), indent).into(),
             );
             this.doc.edit().repair();
             this.selection = Selection::at(Cursor::new(insert_at, Part::Body, 0).clamp(&this.doc));

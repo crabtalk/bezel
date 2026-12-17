@@ -12,8 +12,7 @@
 
 use gpui::{
     Context, EventEmitter, InteractiveElement as _, IntoElement, ParentElement as _, Render,
-    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div,
-    prelude::FluentBuilder as _, px,
+    SharedString, StatefulInteractiveElement as _, Styled as _, Window, div, px,
 };
 use motion::{Fade, Painter};
 use theme::{TextStyle, Theme, Typeset};
@@ -105,12 +104,6 @@ impl Render for Rail {
                                             .on_click(cx.listener(move |_, _, _, cx| {
                                                 cx.emit(Selected(section.key));
                                             }))
-                                            // Unbuilt rows stay legible but recede, so the rail
-                                            // reads as "what exists" and "what is left" at once.
-                                            .when(
-                                                section.source.is_none() && section.key != selected,
-                                                |row| row.text_color(theme.text_faint),
-                                            )
                                             .child(SharedString::from(section.title))
                                             .into_any_element()
                                         });

@@ -138,44 +138,25 @@ pub fn mini_gradient_spinner(
 
 /// Which orb to draw. All four share one period, one tint and one box, and
 /// differ only in how the circles are arranged and what the phase moves.
-///
-/// A parameter rather than four functions, for the reason [`crate::input::Shape`]
-/// is one: they are the same operation, and the thing that differs is an
-/// argument.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Orb {
     /// Blobs whose sizes swing so the count you perceive changes, drifting far
-    /// enough to merge and separate. The one a thinking surface should reach
-    /// for.
+    /// enough to merge and separate.
     Cluster,
-    /// Dots on a circle, brightness chasing round — the classic, with a real
-    /// circle instead of the mini spinner's 2×3 grid.
+    /// Dots on a circle, brightness chasing round.
     Ring,
     /// Dots gathering to a single point and opening back out to the ring.
     Converge,
-    /// Rings leaving the centre and fading before the edge. The only one that
-    /// travels outward, which is what makes it read as a signal rather than a
-    /// wait.
+    /// Rings leaving the centre and fading before the edge.
     Bloom,
 }
 
-/// The orbs — **bezel's own loaders**, and the only ones here that are.
+/// The orbs: circles in one tint, the theme's accent.
 ///
-/// The three older loaders in this module are all grids of cells: a pulse row,
-/// a 3×3 matrix, a 2×3 mini. Three variations on one arrangement is a narrow
-/// vocabulary for the surface a library gets looked at through, and `phase.rs`
-/// makes the point itself: *a loading indicator is a brand surface.*
-///
-/// Everything is circles, because that is the whole vocabulary gpui gives at
-/// the pinned rev: no rotation transform, no conic gradient, and no blur filter
-/// on an element ([`crate::surface`]'s backdrop blur blurs what is *behind* a
-/// surface and cannot soften the surface itself). So the glow is a `BoxShadow`,
-/// the ring is eight positioned dots rather than a swept arc, and every
-/// position is arithmetic — all of it pure and unit-tested in
-/// [`motion::phase`].
-///
-/// One tint, from the theme's accent. In three hues this would be the gradient
-/// spinner wearing a different shape.
+/// gpui has no rotation transform on a `div`, no conic gradient, and no blur
+/// filter on an element ([`crate::surface`]'s backdrop blur blurs what is
+/// *behind* a surface). The glow is a `BoxShadow`, the ring is eight
+/// positioned dots, and every position is computed in [`motion::phase`].
 pub fn orb(
     shape: Orb,
     key: impl Into<SharedString>,

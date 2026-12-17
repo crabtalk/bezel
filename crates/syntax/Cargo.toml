@@ -43,11 +43,9 @@ tree-sitter-bash = { workspace = true, optional = true }
 tree-sitter-toml-ng = { workspace = true, optional = true }
 
 [dev-dependencies]
-# Fixtures only: a host/injected pair for the injection and registry tests,
-# and a full-sized highlights query for the document tests.
+# Fixtures only: a host/injected pair for the injection and registry tests.
 tree-sitter-html.workspace = true
 tree-sitter-css.workspace = true
-tree-sitter-rust.workspace = true
 
 [[test]]
 name = "install"

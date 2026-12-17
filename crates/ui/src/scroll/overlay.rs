@@ -3,13 +3,12 @@
 use super::{self as scroll, ScrollbarState, Scroller, TransientState};
 use crate::AppExt as _;
 use gpui::{
-    self, Animation, AnimationExt, AnyElement, App, Axis, Div, DragMoveEvent, Empty, Global,
-    IntoElement, MouseButton, Pixels, RenderOnce, ScrollHandle, SharedString, Stateful, Window,
-    canvas, div, point, prelude::*, px,
+    self, AnyElement, App, Axis, Div, DragMoveEvent, Empty, Global, IntoElement, MouseButton,
+    Pixels, RenderOnce, ScrollHandle, SharedString, Stateful, Window, canvas, div, point,
+    prelude::*, px,
 };
 use motion::Painter;
 use std::{cell::Cell, rc::Rc};
-use theme::ink;
 
 /// Visibility for overflowing panes; content that fits never draws a bar.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -147,7 +146,7 @@ struct State {
 struct Horizontal {
     offset: Pixels,
     max: Pixels,
-    generation: usize,
+    generation: u64,
     grab: Option<Pixels>,
 }
 
@@ -291,45 +290,29 @@ fn horizontal(
     let thumb_debug_id = id.clone();
     let press_state = state.clone();
     let press_handle = handle.clone();
-    let thumb = div()
-        .debug_selector(move || format!("{thumb_debug_id}-thumb"))
-        .id(SharedString::from(format!("{id}-thumb")))
-        .absolute()
-        .left(range.start)
-        .w(size)
-        .bottom(place.inner())
-        .h(px(scroll::THUMB))
-        .rounded_full()
-        .bg(ink(0.2))
-        .hover(|s| s.bg(ink(0.32)))
-        .on_mouse_down(MouseButton::Left, move |event, window, _| {
-            let mut held = press_state.get();
-            held.grab = Some(
-                (event.position.x - press_handle.bounds().left() - scroll::BAR_INSET - range.start)
-                    .clamp(px(0.), size),
-            );
-            press_state.set(held);
-            window.refresh();
-        })
-        .on_drag(HorizontalDrag(id.clone()), |_, _, _, cx| cx.new(|_| Empty));
+    let thumb = scroll::thumb_element(
+        Axis::Horizontal,
+        range.clone(),
+        place.inner(),
+        held.grab.is_some(),
+    )
+    .debug_selector(move || format!("{thumb_debug_id}-thumb"))
+    .on_mouse_down(MouseButton::Left, move |event, window, _| {
+        let mut held = press_state.get();
+        held.grab = Some(
+            (event.position.x - press_handle.bounds().left() - scroll::BAR_INSET - range.start)
+                .clamp(px(0.), size),
+        );
+        press_state.set(held);
+        window.refresh();
+    })
+    .on_drag(HorizontalDrag(id.clone()), |_, _, _, cx| cx.new(|_| Empty));
     let thumb = if always {
         thumb.into_any_element()
     } else {
-        thumb
-            .with_animation(
-                SharedString::from(format!("{id}-fade-{}", held.generation)),
-                Animation::new(scroll::TRANSIENT_IDLE),
-                move |el, p| {
-                    if hover.get().held() || state.get().grab.is_some() {
-                        el
-                    } else if p < 1. {
-                        el.opacity(1. - p)
-                    } else {
-                        el.hidden()
-                    }
-                },
-            )
-            .into_any_element()
+        scroll::fade(thumb, held.generation, move || {
+            hover.get().held() || state.get().grab.is_some()
+        })
     };
     track.child(thumb).into_any_element()
 }

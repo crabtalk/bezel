@@ -5,7 +5,7 @@
 //! `theme.collapsible_header(..)`, `theme.split_handle(..)`, `theme.tab(..)`.
 
 use crate::stack;
-use gpui::{CursorStyle, Div, SharedString, Svg, div, prelude::*, px};
+use gpui::{CursorStyle, Div, SharedString, Svg, Transformation, div, prelude::*, px, radians};
 use icons::Icon;
 use motion::{self, Fade};
 use theme::{Selection, TextStyle, Theme, ThemeExt, Typeset};
@@ -34,20 +34,19 @@ pub enum SplitStyle {
 }
 
 pub trait Layout: ThemeExt {
-    /// The disclosure chevron: right when collapsed, down when expanded.
-    ///
-    /// Two assets rather than one rotated: gpui has no transform for `div`s at
-    /// the pinned rev, and an SVG rotation would need a transform on the
-    /// element.
+    /// The disclosure chevron: right when collapsed, turned a quarter clockwise
+    /// to point down when expanded.
     fn disclosure(&self, expanded: bool) -> Svg {
         let theme = self.theme();
-        crate::icons::icon(if expanded {
-            crate::icons::glyph::ChevronDown
+        let turn = if expanded {
+            std::f32::consts::FRAC_PI_2
         } else {
-            crate::icons::glyph::ChevronRight
-        })
-        .size(px(14.0))
-        .text_color(theme.text_muted)
+            0.0
+        };
+        crate::icons::icon(crate::icons::glyph::ChevronRight)
+            .size(px(14.0))
+            .text_color(theme.text_muted)
+            .with_transformation(Transformation::rotate(radians(turn)))
     }
 
     /// Header row of a collapsible section: chevron plus title. The caller owns

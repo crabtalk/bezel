@@ -27,14 +27,17 @@ gpui = [
     "dep:gpui",
     "dep:theme",
     "dep:ui",
+    "dep:web-time",
+]
+# A ```mermaid fence painted as its diagram.
+mermaid = [
+    "gpui",
+    "dep:mermaid",
     "dep:usvg",
     "dep:resvg",
     "dep:image",
     "dep:rustybuzz",
-    "dep:web-time",
 ]
-# A ```mermaid fence painted as its diagram.
-mermaid = ["gpui", "dep:mermaid"]
 
 [dependencies]
 gpui_shared_string.workspace = true

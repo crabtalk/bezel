@@ -20,69 +20,32 @@ pub(crate) fn scrim_alpha(alpha_dark: f32) -> gpui::Hsla {
 /// Full-window modal: dim scrim + centered card with the `dialog-in` entrance.
 /// The scrim swallows clicks; the caller wires its own dismiss/confirm. Binds
 /// no keys, `escape` included.
+///
 /// The card is held to the window's height less a margin above and below. A
 /// [`dialog`] card shrinks to it and scrolls its body; a card that cannot
 /// shrink runs past it.
+///
 /// `viewport` is the window size (an `anchored` layer sizes to its children,
 /// so the scrim needs explicit dimensions). The frost radius matches
-/// [`dialog_card`]'s 16px rounding.
-/// `on_dismiss` is the scrim press. It is a parameter rather than the caller's
-/// `.on_mouse_down_out`, for the same reason [`sheet`]'s is: the scrim lives
-/// inside this deferred layer, so nothing outside can reach it. Without it a
-/// dialog could not be dismissed by clicking away from it *by any caller* —
-/// which is how this one shipped, and what it looked like was a dialog that
-/// only closed on its own buttons.
+/// [`dialog_card`]'s rounding.
+///
+/// `on_dismiss` is the scrim press. The scrim lives inside this deferred
+/// layer, so a caller's `.on_mouse_down_out` never sees it.
 pub fn modal(
     id: impl Into<ElementId>,
     viewport: gpui::Size<Pixels>,
     card: AnyElement,
     on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
-    modal_with(id, viewport, card, DIALOG_RADIUS, 0.6, on_dismiss)
-}
-
-/// [`modal`] for glass-tinted cards (the add-space palette): a LIGHTER scrim,
-/// so the material card reads like the popovers — the standard 0.6 dim buried
-/// the backdrop hue under the blur and the palette came out a flat grey slab
-/// next to the hue-inheriting menus (user report).
-///
-/// The radius is [`Theme::surface_radius`], not a parameter: a glass-tinted
-/// modal *is* a popover surface, and the parameter this used to take carried
-/// the doc line "must match the card's rounding" — a footgun handed to the
-/// caller in writing.
-pub fn modal_glass(
-    id: impl Into<ElementId>,
-    viewport: gpui::Size<Pixels>,
-    card: AnyElement,
-    on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> AnyElement {
-    modal_with(
-        id,
-        viewport,
-        card,
-        Theme::surface_radius(),
-        0.35,
-        on_dismiss,
-    )
-}
-
-pub(super) fn modal_with(
-    id: impl Into<ElementId>,
-    viewport: gpui::Size<Pixels>,
-    card: AnyElement,
-    corner_radius: f32,
-    scrim: f32,
-    on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> AnyElement {
     let id = id.into();
     let card =
-        crate::surface::popover(id.clone(), corner_radius, move |_, _, _| card).into_any_element();
+        crate::surface::popover(id.clone(), DIALOG_RADIUS, move |_, _, _| card).into_any_element();
     layer(
         div()
             .occlude()
             .w(viewport.width)
             .h(viewport.height)
-            .bg(scrim_alpha(scrim))
+            .bg(scrim_alpha(0.6))
             .flex()
             .items_center()
             .justify_center()
@@ -112,9 +75,7 @@ pub(super) fn modal_with(
 pub enum Side {
     Left,
     Right,
-    /// Up from the bottom edge, full width — the shape a phone puts a picker
-    /// or a share list in, and what a narrow window wants instead of a side
-    /// panel that leaves no room for the page behind it.
+    /// Up from the bottom edge, full width.
     Bottom,
 }
 
@@ -130,16 +91,13 @@ impl Side {
     }
 }
 
-/// Corner rounding of [`dialog_card`], and of a [`sheet_panel`]'s two inner
-/// corners (the two on the window edge are off-screen). One number rather than
-/// two that happen to match: a sheet *is* the dialog card, pinned to an edge
-/// instead of centred. Read three times over — the card, the sheet panel, and
-/// the blur under each — which is exactly why it is not a literal.
+/// Corner rounding of [`dialog_card`], of a [`sheet_panel`]'s two inner
+/// corners (the two on the window edge are off-screen), and of the blur under
+/// each.
 pub(super) const DIALOG_RADIUS: f32 = 16.0;
 
 /// The panel body of a [`sheet`]: glass card chrome rounded and hairlined on
-/// its *inner* edge only — the corners against the window edge are off-screen
-/// — so it reads as pulled out of the window rather than floating near it.
+/// its inner edge only.
 pub fn sheet_panel(theme: &Theme, side: Side) -> gpui::Div {
     let card = div().size_full().flex().flex_col().text_color(theme.text);
     let border = if cfg!(target_os = "macos") && theme.glass {
@@ -182,20 +140,15 @@ pub fn sheet_panel(theme: &Theme, side: Side) -> gpui::Div {
 
 /// A panel over a dim scrim — [`modal`] pinned to an edge. It slides in over
 /// [`motion::DIALOG_IN`] and, once the caller's [`Popup`] enters its exit
-/// phase, back out over [`motion::MENU_OUT`] — which it must, because
-/// [`Popup::finish_close`] reaps on that spec's span.
+/// phase, back out over [`motion::MENU_OUT`], the span
+/// [`Popup::finish_close`] reaps on.
 ///
 /// `extent` is measured across the edge the sheet is pinned to: a width on
 /// [`Side::Left`] and [`Side::Right`], a height on [`Side::Bottom`]. The other
 /// axis always spans the viewport.
 ///
-/// `on_dismiss` is the scrim click. Unlike the anchored menus, dismissal
-/// cannot be the caller's `.on_mouse_down_out`: the scrim lives inside this
-/// deferred layer, so nothing outside can reach it.
-///
-/// The slide is written here rather than as a `motion` helper because
-/// only the *spec* is motion — which inset carries it is layout, and it
-/// differs per side.
+/// `on_dismiss` is the scrim click. The scrim lives inside this deferred
+/// layer, so a caller's `.on_mouse_down_out` never sees it.
 pub fn sheet(
     id: impl Into<SharedString>,
     viewport: gpui::Size<Pixels>,

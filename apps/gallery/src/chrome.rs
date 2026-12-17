@@ -214,19 +214,14 @@ impl Gallery {
                             .text_style(TextStyle::Title3)
                             .child(SharedString::from(section.title)),
                     )
-                    // Customisation is editing the source, so say which file —
-                    // unless there is no file, which is worth saying too.
                     .child(
-                        match section.source {
-                            Some(path) => div()
-                                .min_w_0()
-                                .truncate()
-                                .font_family(theme.font_mono.clone())
-                                .child(SharedString::from(path)),
-                            None => div().child("not built yet"),
-                        }
-                        .text_style(TextStyle::Subheadline)
-                        .text_color(theme.text_faint),
+                        div()
+                            .min_w_0()
+                            .truncate()
+                            .font_family(theme.font_mono.clone())
+                            .child(SharedString::from(section.source))
+                            .text_style(TextStyle::Subheadline)
+                            .text_color(theme.text_faint),
                     ),
             )
             .into_any_element()

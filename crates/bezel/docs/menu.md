@@ -34,4 +34,4 @@ popover::menu_trigger(div().id("sort").relative().child("Sort"), |v: &mut Self| 
 | `menu::card`, `menu::Cursor`, `menu::Hit` | a card painted from `Item`s, with submenus and one cursor for pointer and keys |
 | `Item::with_long_description`, `with_tooltip` | a clipped second line, and the hover text that holds all of it |
 | `Item::with_keystroke`, `with_shortcut`, `checked`, `disabled` | what a row prints and whether it can be chosen |
-| `menu_note`, `menu_section`, `kbd_hint`, `search_line` | the other pieces a picker card is built from |
+| `menu_note`, `kbd_hint`, `search_line` | the other pieces a picker card is built from |

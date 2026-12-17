@@ -29,7 +29,10 @@ use theme::{TextStyle, Theme, Typeset};
 
 use crate::{
     app::{preview, typography::Typography},
-    doc::{Align, Block, BlockKind, Doc, Form, Mark, Part, QuoteKind, Run, Text, quote_runs},
+    doc::{
+        Align, Block, BlockKind, Doc, Form, Mark, Part, QuoteKind, Run, SharedBlock, Text,
+        quote_runs,
+    },
     fence::{
         self, CODE_PADDING_X, CODE_PADDING_Y, copy_button, fence_band, fence_note, fence_panel,
     },
@@ -638,11 +641,9 @@ pub fn render(doc: &Doc, caption: Caption, window: &mut Window, cx: &mut App) ->
 
 /// Render a document with a caret and a selection in it.
 ///
-/// Both are paint-time concerns and nothing else: they read their positions off
-/// the shaped text's own layout handle, the same way the inline-code wash does,
-/// so nothing about layout depends on where the caret sits. An editor supplies
-/// the selection and owns the focus and the keys; painting a caret and a few
-/// quads is not worth a second renderer.
+/// Both are painted from the shaped text's own layout handle, the same way the
+/// inline-code wash is; layout does not depend on where the caret sits. The
+/// editor supplies the selection and owns the focus and the keys.
 pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = editing.theme(cx);
     let Editing {
@@ -729,11 +730,11 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
         return column.into_any_element();
     };
 
-    let keys: Vec<u64> = doc
-        .blocks
-        .iter()
+    let keys: Vec<u64> = layouts
+        .hashes(&doc.blocks)
+        .into_iter()
         .zip(&runs)
-        .map(|(block, run)| block_key(block, *run, &typography, table_controls))
+        .map(|(hash, run)| block_key(hash, *run, &typography, table_controls))
         .collect();
     layouts.prune(&keys);
     let guesses: Vec<Guess> = doc
@@ -836,7 +837,7 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
 
 /// What [`Column`] builds a block from, owned so it can build one at prepaint.
 struct Owned {
-    blocks: Vec<Block>,
+    blocks: Vec<SharedBlock>,
     runs: Vec<Option<Run>>,
     gaps: Vec<Pixels>,
     selection: Option<Selection>,
@@ -979,12 +980,7 @@ fn quoted(
 
 /// What a block's height is cached under: its content and the type it is set
 /// in, so an edit elsewhere that shifts its index keeps the height.
-fn block_key(
-    block: &Block,
-    run: Option<Run>,
-    typography: &Typography,
-    table_controls: bool,
-) -> u64 {
+fn block_key(block: u64, run: Option<Run>, typography: &Typography, table_controls: bool) -> u64 {
     let mut hasher = DefaultHasher::new();
     table_controls.hash(&mut hasher);
     block.hash(&mut hasher);

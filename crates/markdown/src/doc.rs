@@ -15,16 +15,90 @@
 
 use std::{
     collections::{HashMap, HashSet},
-    ops::Range,
+    fmt,
+    ops::{Deref, DerefMut, Range},
+    sync::Arc,
 };
 
 /// A markdown document: blocks in document order.
+///
+/// Cloning a document copies no block: each is shared until one of the copies
+/// changes it.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Doc {
-    pub blocks: Vec<Block>,
+    pub blocks: Vec<SharedBlock>,
+}
+
+/// A [`Block`] shared between the documents holding it. Reaching it mutably
+/// copies it first when another document holds it too, so a write through
+/// `DerefMut` copies the block even where it changes nothing.
+#[derive(Clone, PartialEq, Eq, Hash)]
+pub struct SharedBlock(Arc<Block>);
+
+impl SharedBlock {
+    /// Whether `self` and `other` are one block, not two equal ones.
+    pub fn ptr_eq(&self, other: &Self) -> bool {
+        Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl From<Block> for SharedBlock {
+    fn from(block: Block) -> Self {
+        Self(Arc::new(block))
+    }
+}
+
+impl From<SharedBlock> for Block {
+    /// The block, copied only when another document still holds it.
+    fn from(shared: SharedBlock) -> Self {
+        Arc::unwrap_or_clone(shared.0)
+    }
+}
+
+impl PartialEq<Block> for SharedBlock {
+    fn eq(&self, other: &Block) -> bool {
+        *self.0 == *other
+    }
+}
+
+impl Deref for SharedBlock {
+    type Target = Block;
+
+    fn deref(&self) -> &Block {
+        &self.0
+    }
+}
+
+impl DerefMut for SharedBlock {
+    fn deref_mut(&mut self) -> &mut Block {
+        Arc::make_mut(&mut self.0)
+    }
+}
+
+impl fmt::Debug for SharedBlock {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.0.fmt(f)
+    }
 }
 
 impl Doc {
+    /// The run of `self`'s blocks that `new` replaces, and the run of `new`'s
+    /// that replaces it: what lies between the longest runs of blocks the two
+    /// share at either end. Both are empty when the documents are equal.
+    pub fn replaced_run(&self, new: &Doc) -> (Range<usize>, Range<usize>) {
+        let (was, now) = (&self.blocks, &new.blocks);
+        let p = was.iter().zip(now).take_while(|(a, b)| a == b).count();
+        let room = was.len().min(now.len()) - p;
+        let q = was
+            .iter()
+            .rev()
+            .zip(now.iter().rev())
+            .take(room)
+            .take_while(|(a, b)| a == b)
+            .count();
+        (p..was.len() - q, p..now.len() - q)
+    }
+
     /// Make each run of ordered items consecutive.
     ///
     /// Markdown honours only the *first* number in a list — `1.` followed by `9.`
@@ -57,14 +131,17 @@ impl Doc {
             expected.truncate(indent + 1);
             expected.resize(indent + 1, None);
 
-            if let BlockKind::Ordered { number, .. } = &mut block.kind {
-                if let Some(next) = expected[indent] {
-                    *number = next;
-                }
-                expected[indent] = Some(number.saturating_add(1));
-            } else {
+            let BlockKind::Ordered { number, .. } = block.kind else {
                 expected[indent] = None;
+                continue;
+            };
+            let owed = expected[indent].unwrap_or(number);
+            if owed != number
+                && let BlockKind::Ordered { number, .. } = &mut block.kind
+            {
+                *number = owed;
             }
+            expected[indent] = Some(owed.saturating_add(1));
         }
     }
 

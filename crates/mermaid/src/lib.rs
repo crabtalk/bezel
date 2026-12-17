@@ -189,7 +189,7 @@ pub fn detect_type(source: &str) -> Option<Kind> {
 
 /// Whether `source` names a type this build draws.
 pub fn supports(source: &str) -> bool {
-    detect_type(source).is_some_and(|kind| diagrams::diagram(kind).is_some())
+    detect_type(source).is_some()
 }
 
 /// Parses `source`, reading [`Options::limit`], [`Options::max_edges`] and
@@ -208,13 +208,7 @@ pub fn parse(source: &str, options: &Options) -> Result<Parsed, Error> {
             Code::UnsupportedDiagram,
         ));
     };
-    let Some(diagram) = diagrams::diagram(kind) else {
-        return Err(Error::new(
-            format!("Diagram type \"{}\" is not supported yet.", kind.name()),
-            Code::UnsupportedDiagram,
-        )
-        .of(kind));
-    };
+    let diagram = diagrams::diagram(kind);
     let mut config = options.config.clone();
     for (key, value) in pre.config {
         config.insert(key, value);
@@ -255,13 +249,6 @@ pub fn render_parsed(
     host: &impl Host,
 ) -> Result<Drawing, Error> {
     let kind = parsed.kind;
-    if diagrams::diagram(kind).is_none() {
-        return Err(Error::new(
-            format!("Diagram type \"{}\" is not supported yet.", kind.name()),
-            Code::UnsupportedDiagram,
-        )
-        .of(kind));
-    }
     let fixed = parsed.config.base(kind).and_then(|base| base.use_max_width) == Some(false);
     let ctx = Ctx {
         options,

@@ -113,7 +113,6 @@ pub const TOUR: &[Step] = &[
     step(Cue::Page("tree"), 900),
     step(Cue::Page("tabs"), 900),
     step(Cue::Page("color-picker"), 1000),
-    step(Cue::Page("charts"), 1200),
     step(Cue::Page("mermaid-flowchart"), 1200),
     step(Cue::Page("canvas"), 1200),
     step(Cue::Page("syntax"), 1100),

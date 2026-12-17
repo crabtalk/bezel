@@ -16,7 +16,6 @@ crates/motion    animation vocabulary
 crates/ui        components               (the View layer)
 crates/icons     the icon set             (declared from Lucide, no SVGs in git)
 crates/markdown  block document model     (pure: doc, parse, serialize, select, edit)
-crates/blocks    painted fenced blocks
 crates/editor    the editing surface      (keys, IME, undo, anchors, menus)
 crates/syntax    tree-sitter highlighting (one answer to a seam, never a feature on it)
 crates/bezel     the facade
@@ -26,7 +25,7 @@ apps/gallery     the documentation, live
 Dependencies point downward only — `ui → motion + theme`, `theme → gpui alone`.
 A member inherits every dependency (`x.workspace = true`) and never names a
 version of its own. Nothing new lands in the facade that every app does not paint
-with; `markdown`, `syntax`, `blocks` and `terminal` stay peers a consumer names.
+with; `markdown`, `syntax` and `terminal` stay peers a consumer names.
 
 ## The five laws, compressed
 

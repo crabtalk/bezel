@@ -91,6 +91,60 @@ pub(super) fn track(id: &SharedString, place: Place, axis: Axis) -> Stateful<Div
     }
 }
 
+/// A bar's thumb, covering `range` along `axis` from the track's start and
+/// standing `inner` in from the track's outer side.
+pub(crate) fn thumb_element(
+    axis: Axis,
+    range: Range<Pixels>,
+    inner: Pixels,
+    dragging: bool,
+) -> Stateful<Div> {
+    let el = div()
+        .id("thumb")
+        .absolute()
+        .rounded_full()
+        .bg(if dragging { ink(0.38) } else { ink(0.2) })
+        .hover(|s| s.bg(ink(0.32)));
+    match axis {
+        Axis::Vertical => el
+            .top(range.start)
+            .h(range.end - range.start)
+            .right(inner)
+            .w(px(THUMB)),
+        Axis::Horizontal => el
+            .left(range.start)
+            .w(range.end - range.start)
+            .bottom(inner)
+            .h(px(THUMB)),
+    }
+}
+
+/// `thumb` fading out over [`TRANSIENT_IDLE`], held up while `held` answers
+/// true. A new `generation` restarts the fade: `AnimationElement` pins its
+/// clock to the id it first laid out with. Progress 1 hides the thumb, which
+/// takes it out of the hit test, and requests no further frame.
+pub(crate) fn fade(
+    thumb: Stateful<Div>,
+    generation: u64,
+    held: impl Fn() -> bool + 'static,
+) -> gpui::AnyElement {
+    thumb
+        .with_animation(
+            ("fade", generation),
+            Animation::new(TRANSIENT_IDLE),
+            move |el, p| {
+                if held() {
+                    el
+                } else if p < 1.0 {
+                    el.opacity(1.0 - p)
+                } else {
+                    el.hidden()
+                }
+            },
+        )
+        .into_any_element()
+}
+
 /// Where the thumb sits in a track of `viewport` length, as a range from the
 /// track's start — or `None` when there is nothing to scroll.
 ///
@@ -202,17 +256,8 @@ impl ScrollbarState {
         let debug_id = id.clone();
         let press_state = self.clone();
         let press_handle = handle.clone();
-        let thumb = div()
+        let thumb = thumb_element(Axis::Vertical, range, place.inner(), self.dragging())
             .debug_selector(move || format!("{debug_id}-thumb"))
-            .id(SharedString::from(format!("{id}-thumb")))
-            .absolute()
-            .top(range.start)
-            .h(range.end - range.start)
-            .right(place.inner())
-            .w(px(THUMB))
-            .rounded_full()
-            .bg(if self.dragging() { ink(0.38) } else { ink(0.2) })
-            .hover(|s| s.bg(ink(0.32)))
             .on_mouse_down(MouseButton::Left, move |event, _, cx| {
                 press_state.begin(&press_handle, event, end_inset);
                 press_state.painter.notify(cx);
@@ -412,7 +457,7 @@ pub fn rail(
         .children((0..count).map(|ix| {
             let handle = handle.clone();
             div()
-                .id(SharedString::from(format!("{id}-{ix}")))
+                .id((id.clone(), ix))
                 .w(px(MARK))
                 .h(px(MARK_THICK))
                 .rounded_full()
@@ -431,8 +476,8 @@ pub fn rail(
 // Transient — the same bar, only while the content moves
 // ---------------------------------------------------------------------------
 
-/// How long the thumb stays after the last scroll before fading — the idle
-/// window *is* the fade, because the fork's `Animation` has no delay.
+/// How long the thumb stays after the last scroll before fading. gpui's
+/// `Animation` has no delay; the idle window is the fade.
 pub const TRANSIENT_IDLE: Duration = Duration::from_millis(1000);
 
 /// The show-and-fade state behind [`transient`]: the last frame's scroll
@@ -515,25 +560,10 @@ pub(super) fn transient_placed(
     let thumb: gpui::AnyElement = if reduce_motion {
         thumb.into_any_element()
     } else {
-        // The thumb's presence is the animation: progress 0 is fully up, and
-        // progress 1 — a full idle window later — is hidden, so no frame is
-        // requested once the fade completes.
-        let anim = state.clone();
-        thumb
-            .with_animation(
-                ElementId::from(format!("{id}-fade-{generation}")),
-                Animation::new(TRANSIENT_IDLE),
-                move |el, p| {
-                    if anim.hover.get().held() || anim.bar.dragging() {
-                        el
-                    } else if p < 1.0 {
-                        el.opacity(1.0 - p)
-                    } else {
-                        el.hidden()
-                    }
-                },
-            )
-            .into_any_element()
+        let held = state.clone();
+        fade(thumb, generation, move || {
+            held.hover.get().held() || held.bar.dragging()
+        })
     };
 
     track.child(thumb).child(settle).into_any_element()

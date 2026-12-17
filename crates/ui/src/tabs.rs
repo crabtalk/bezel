@@ -9,8 +9,8 @@
 //!
 //! [`Strip`] is the order and the activation, and imports no gpui — closing,
 //! cycling and reordering are `Vec` arithmetic, testable without a window. The
-//! paint is [`bar`], [`tab`] and [`close`], with [`drop_mark`] for a drop
-//! target and [`Reorder`] for a tab carried along its strip.
+//! paint is [`bar`], [`tab`] and [`close`], with [`Reorder`] for a tab carried
+//! along its strip.
 //!
 //! What a tab *holds* never enters this module. `Id` is the caller's key, and
 //! the body it opens is the caller's match on that key.
@@ -33,10 +33,7 @@ use crate::{
     surface::{self, Control},
     widgets::{self, Buttons as _},
 };
-use gpui::{
-    AnyElement, BoxShadow, Div, ElementId, Hsla, SharedString, Stateful, StyleRefinement, div,
-    point, prelude::*, px,
-};
+use gpui::{AnyElement, Div, ElementId, Hsla, SharedString, Stateful, div, prelude::*, px};
 use icons::Icon;
 use std::cmp::Ordering;
 use theme::{TextStyle, Theme, Typeset};
@@ -336,43 +333,6 @@ pub enum Close {
     /// While the pointer is over the tab; always where the platform's input
     /// does not hover ([`theme::HOVERS`]).
     OnHover,
-}
-
-/// The edge of a tab a drop lands on.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Side {
-    Leading,
-    Trailing,
-}
-
-impl Side {
-    /// Where a tab moved from `from` to `to` lands on the tab whose place it
-    /// takes: its trailing edge moving right, its leading edge moving left.
-    /// `None` when it stays put.
-    pub fn of(from: usize, to: usize) -> Option<Self> {
-        match from.cmp(&to) {
-            Ordering::Less => Some(Self::Trailing),
-            Ordering::Greater => Some(Self::Leading),
-            Ordering::Equal => None,
-        }
-    }
-}
-
-/// A [`tab`]'s drop mark, for its `drag_over` style: a 1px accent line on
-/// `side`, in the gap beside the tab. A shadow, so the tab's layout does not
-/// move.
-pub fn drop_mark(style: StyleRefinement, side: Side, theme: &Theme) -> StyleRefinement {
-    let x = match side {
-        Side::Leading => px(-1.0),
-        Side::Trailing => px(1.0),
-    };
-    style.shadow(vec![BoxShadow {
-        color: theme.accent.opacity(0.6),
-        offset: point(x, px(0.0)),
-        blur_radius: px(0.0),
-        spread_radius: px(0.0),
-        inset: false,
-    }])
 }
 
 /// How wide one tab grows before its label truncates.

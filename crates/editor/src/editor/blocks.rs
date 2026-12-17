@@ -29,10 +29,9 @@ impl Editor {
                 Some(part) => Cursor::new(ix, part, 0),
                 None => {
                     if this.doc.blocks.len() <= ix + 1 {
-                        this.doc
-                            .edit()
-                            .blocks
-                            .push(markdown::Block::new(BlockKind::Paragraph(Text::default())));
+                        this.doc.edit().blocks.push(
+                            markdown::Block::new(BlockKind::Paragraph(Text::default())).into(),
+                        );
                     }
                     Cursor::new(ix + 1, Part::Body, 0)
                 }
@@ -54,7 +53,7 @@ impl Editor {
         let step = self.document.update(cx, |document, _| {
             document
                 .history
-                .undo(mode, &self.doc, selection, &self.anchors)
+                .undo(mode, self.doc.shared(), selection, &self.anchors)
         });
         if let Some(step) = step {
             self.restore(step, cx);
@@ -66,7 +65,7 @@ impl Editor {
         let step = self.document.update(cx, |document, _| {
             document
                 .history
-                .redo(mode, &self.doc, selection, &self.anchors)
+                .redo(mode, self.doc.shared(), selection, &self.anchors)
         });
         if let Some(step) = step {
             self.restore(step, cx);
@@ -79,7 +78,7 @@ impl Editor {
     /// step back is not an edit: there is no delta between here and a document
     /// two hundred keystrokes ago.
     pub(super) fn restore(&mut self, step: crate::history::Step, cx: &mut Context<Self>) {
-        self.doc.set(step.doc);
+        self.doc.share(step.doc);
         self.selection = step.selection.clamp(&self.doc);
         self.run.interrupt();
         self.caret_moved();
@@ -227,7 +226,7 @@ impl Editor {
                 this.doc
                     .edit()
                     .blocks
-                    .push(markdown::Block::new(BlockKind::Paragraph(Text::default())));
+                    .push(markdown::Block::new(BlockKind::Paragraph(Text::default())).into());
                 vec![]
             });
         }

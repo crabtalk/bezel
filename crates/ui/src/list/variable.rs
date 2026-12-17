@@ -1,9 +1,8 @@
 //! Variable-height virtual lists with stable keys and viewport notifications.
 use crate::AppExt as _;
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, ElementId, Empty, FocusHandle, IntoElement,
-    ListAlignment, ListOffset, ListState, MouseButton, Pixels, RenderOnce, SharedString, Window,
-    prelude::*, px,
+    AnyElement, App, Empty, FocusHandle, IntoElement, ListAlignment, ListOffset, ListState,
+    MouseButton, Pixels, RenderOnce, Window, prelude::*, px,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -163,9 +162,7 @@ struct ScrollbarActivity {
     generation: u64,
 }
 
-/// The list's thumb, shaped like [`crate::scroll::transient`]: the fade *is*
-/// the idle window, and a fresh animation id restarts it, because
-/// `AnimationElement` pins its clock to the id it first laid out with.
+/// The list's bar, shaped like [`crate::scroll::transient`].
 ///
 /// Geometry comes from the previous frame — layout hands the list its viewport
 /// after this element is built — so the strip asks for another frame whenever
@@ -211,65 +208,41 @@ impl RenderOnce for Scrollbar {
         let thumb = range.map(|range| {
             let down_state = self.state.clone();
             let down_grab = self.grab.clone();
-            let thumb = gpui::div()
-                .id(SharedString::from(format!("list-{}-thumb", self.id)))
-                .absolute()
-                .top(range.start)
-                .h(range.end - range.start)
-                .w(px(crate::scroll::THUMB))
-                .rounded_full()
-                .bg(theme::Theme::of(cx).text_muted.opacity(0.4))
-                .on_mouse_down(MouseButton::Left, move |event, window, cx| {
-                    down_state.scrollbar_drag_started();
-                    down_grab.set(Some((
-                        event.position.y,
-                        down_state.scroll_px_offset_for_scrollbar().y,
-                    )));
-                    cx.stop_propagation();
-                    window.refresh();
-                });
+            let thumb = crate::scroll::thumb_element(
+                gpui::Axis::Vertical,
+                range,
+                px((crate::scroll::TRACK - crate::scroll::THUMB) * 0.5),
+                self.grab.get().is_some(),
+            )
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                down_state.scrollbar_drag_started();
+                down_grab.set(Some((
+                    event.position.y,
+                    down_state.scroll_px_offset_for_scrollbar().y,
+                )));
+                cx.stop_propagation();
+                window.refresh();
+            });
             if always {
                 return thumb.into_any_element();
             }
-            // The thumb's presence is the animation: progress 0 is fully up,
-            // and progress 1 — a full idle window later — is hidden, so no
-            // frame is requested once the fade completes. A hidden thumb is
-            // also out of the hit test, which is what hovering the strip
-            // raises it for.
-            let anim_hover = self.hover.clone();
-            let anim_grab = self.grab.clone();
-            thumb
-                .with_animation(
-                    ElementId::from(SharedString::from(format!(
-                        "list-{}-fade-{generation}",
-                        self.id
-                    ))),
-                    Animation::new(crate::scroll::TRANSIENT_IDLE),
-                    move |el, progress| {
-                        if anim_hover.get().held() || anim_grab.get().is_some() {
-                            el
-                        } else if progress < 1.0 {
-                            el.opacity(1.0 - progress)
-                        } else {
-                            el.hidden()
-                        }
-                    },
-                )
-                .into_any_element()
+            let hover = self.hover.clone();
+            let grab = self.grab.clone();
+            crate::scroll::fade(thumb, generation, move || {
+                hover.get().held() || grab.get().is_some()
+            })
         });
 
         let activity = self.activity.clone();
         let state = self.state.clone();
         let grab = self.grab.clone();
         let strip = gpui::div()
-            .id(SharedString::from(format!("list-{}-track", self.id)))
+            .id(("list-track", self.id))
             .absolute()
             .right_0()
             .top_0()
             .bottom(self.end_inset)
-            .w(px(10.))
-            .flex()
-            .justify_center();
+            .w(px(crate::scroll::TRACK));
         crate::scroll::hover_track(strip, self.hover, move |window, _| {
             let mut held = activity.get();
             held.generation += 1;

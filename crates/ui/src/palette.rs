@@ -71,7 +71,7 @@ pub enum PaletteEvent {
 }
 
 /// Paints its card and nothing around it: mounting, as in
-/// [`popover::modal_glass`], is the caller's. Twelve rows show and the rest
+/// [`popover::modal`], is the caller's. Twelve rows show and the rest
 /// scroll under the query line.
 pub struct CommandPalette {
     search: SearchList,
@@ -97,10 +97,6 @@ impl CommandPalette {
     /// keys without showing a caret.
     pub fn focus(&self, window: &mut Window, cx: &mut App) {
         window.focus(&self.search.query.focus_handle(cx), cx);
-    }
-
-    pub fn query_text(&self, cx: &App) -> SharedString {
-        self.search.query.read(cx).content().clone()
     }
 
     /// The item the user would get by confirming right now.

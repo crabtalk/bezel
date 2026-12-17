@@ -32,7 +32,8 @@ pub use shortcut::*;
 
 use crate::{
     doc::{
-        Block, BlockKind, Doc, Mark, MarkSpan, Part, QuoteKind, Quoted, Run, Runs, Text, quote_runs,
+        Block, BlockKind, Doc, Mark, MarkSpan, Part, QuoteKind, Quoted, Run, Runs, SharedBlock,
+        Text, quote_runs,
     },
     select::{Cursor, Selection},
 };
@@ -90,7 +91,8 @@ impl Doc {
                 Block {
                     quote,
                     ..Block::at(above, indent)
-                },
+                }
+                .into(),
             );
             self.repair();
             return ix + 1;
@@ -118,7 +120,8 @@ impl Doc {
             Block {
                 quote,
                 ..Block::at(kind, indent)
-            },
+            }
+            .into(),
         );
         self.repair();
         ix + 1
@@ -340,7 +343,7 @@ impl Doc {
                 next.end - span.len()
             }
         };
-        let moved: Vec<Block> = self.blocks.drain(span.clone()).collect();
+        let moved: Vec<SharedBlock> = self.blocks.drain(span.clone()).collect();
         self.blocks.splice(to..to, moved);
         self.repair();
         Some(to)
@@ -352,7 +355,7 @@ impl Doc {
         if span.is_empty() {
             return None;
         }
-        let copy: Vec<Block> = self.blocks[span.clone()].to_vec();
+        let copy: Vec<SharedBlock> = self.blocks[span.clone()].to_vec();
         self.blocks.splice(span.end..span.end, copy);
         self.repair();
         Some(span.end)
@@ -597,11 +600,12 @@ impl Doc {
                     },
                     indent,
                 )
-            },
+            }
+            .into(),
         );
         // A selection that covered whole blocks leaves nothing on either side,
         // and an empty paragraph is not what "turn this into code" asked for.
-        let empty = |block: &Block| {
+        let empty = |block: &SharedBlock| {
             block
                 .text_at(Part::Body)
                 .is_some_and(|text| text.text.is_empty())
@@ -635,12 +639,15 @@ impl Doc {
                 continue;
             };
             let (indent, quote) = (self.blocks[ix].indent, self.blocks[ix].quote);
-            let paragraphs: Vec<Block> = code
+            let paragraphs: Vec<SharedBlock> = code
                 .text
                 .split('\n')
-                .map(|line| Block {
-                    quote,
-                    ..Block::at(BlockKind::Paragraph(Text::plain(line)), indent)
+                .map(|line| {
+                    Block {
+                        quote,
+                        ..Block::at(BlockKind::Paragraph(Text::plain(line)), indent)
+                    }
+                    .into()
                 })
                 .collect();
             self.blocks.splice(ix..=ix, paragraphs);
@@ -814,16 +821,11 @@ impl Doc {
             .is_some_and(Text::is_empty);
 
         let mut at = caret.block;
-        for block in blocks {
+        for mut block in blocks {
             at += 1;
-            self.blocks.insert(
-                at,
-                Block {
-                    kind: block.kind,
-                    indent: base.saturating_add(block.indent),
-                    quote: block.quote.or(quote),
-                },
-            );
+            block.indent = base.saturating_add(block.indent);
+            block.quote = block.quote.or(quote);
+            self.blocks.insert(at, block);
         }
         if empty_tail {
             self.blocks.remove(at + 1);
@@ -852,7 +854,7 @@ impl Doc {
         // the paragraph every other path then assumes exists.
         if self.blocks.is_empty() {
             self.blocks
-                .push(Block::new(BlockKind::Paragraph(Text::default())));
+                .push(Block::new(BlockKind::Paragraph(Text::default())).into());
         }
         // Counted after that, so the block a nothing-document opens with is not
         // a shift anything downstream has to hear about.
@@ -962,7 +964,8 @@ impl Doc {
                 Block {
                     quote,
                     ..Block::at(BlockKind::Paragraph(tail), indent)
-                },
+                }
+                .into(),
             );
             Cursor::new(start.block, Part::Body, 0)
         };
@@ -1100,8 +1103,10 @@ impl Doc {
         let mut above = None;
         for ix in 0..self.blocks.len() {
             let ceiling = self.ceiling_after(ix, above);
-            let block = &mut self.blocks[ix];
-            block.indent = block.indent.min(ceiling);
+            if self.blocks[ix].indent > ceiling {
+                self.blocks[ix].indent = ceiling;
+            }
+            let block = &self.blocks[ix];
             above = runs.next(block.quote, block.indent);
         }
         self.renumber();

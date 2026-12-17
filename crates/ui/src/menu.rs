@@ -171,20 +171,14 @@ pub fn init(cx: &mut App) {
 }
 
 /// A row in a menu.
-///
-/// Deliberately not a struct with an `is_separator` flag: a separator has no
-/// label, no accelerator and nothing to enable, and every one of those fields
-/// would have to be answered anyway.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Item {
     Action {
         label: SharedString,
         /// A second line under the label, for a row whose name does not say
         /// enough on its own — what a command will do, which file it will act
-        /// on. `None` keeps the row one line tall; nothing reserves space for
-        /// a description the way the glyph gutter reserves space for an icon,
-        /// because a row's two lines read as one block and a blank second line
-        /// would read as a gap.
+        /// on. `None` keeps the row one line tall; no space is reserved for a
+        /// description.
         description: Option<SharedString>,
         /// The description stands after the label, on the label's line, and
         /// takes the width the label leaves — see
@@ -389,8 +383,7 @@ impl Item {
 
     /// The accelerator read off the keymap instead of typed in — the same slot
     /// [`Item::with_keystroke`] fills, filled with what would actually fire.
-    /// An action with nothing bound to it leaves the row bare, because a menu
-    /// that prints a chord it no longer owns is documenting a lie.
+    /// An action with nothing bound to it leaves the row bare.
     ///
     /// Still nothing to dispatch: the row's click stays the caller's, and the
     /// action passed here is read, never run.
@@ -1038,11 +1031,10 @@ impl<V: 'static> Tree<V> {
                 } else {
                     disabled_row(theme).id(id.clone())
                 };
-                let selector = format!("{}/{label}", self.id);
                 let row = row
                     .role(gpui::Role::MenuItem)
                     .aria_label(label.clone())
-                    .debug_selector(move || selector);
+                    .debug_selector(|| format!("{}/{label}", self.id));
                 let row = row.when_some(hint, |row, hint| {
                     row.with_tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
                 });
@@ -1405,9 +1397,8 @@ pub fn glyph_slot(theme: &Theme, icon: Option<Icon>, enabled: bool) -> gpui::Div
 /// would be counting characters against a proportional font at a width only
 /// the panel knows. [`Item::with_tooltip`] is where the rest of it goes.
 ///
-/// It sets its own colour rather than inheriting the row's, because the row's
-/// is the *label's* — a lit row paints that at full contrast, and a
-/// description that followed it there would stop reading as the quieter half.
+/// It sets its own colour: a lit row paints the label's at full contrast, and
+/// the description stays muted.
 fn description_line(theme: &Theme, description: SharedString, enabled: bool) -> gpui::Div {
     div()
         .mt(px(2.0))
@@ -1424,8 +1415,7 @@ fn description_line(theme: &Theme, description: SharedString, enabled: bool) -> 
 }
 
 /// A row that cannot be chosen: [`popover::menu_row`]'s metrics without its
-/// hover fade or its click, because a disabled row that lit under the pointer
-/// would be inviting a press that does nothing.
+/// hover fade or its click.
 fn disabled_row(theme: &Theme) -> gpui::Div {
     div()
         .flex()
