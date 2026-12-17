@@ -22,9 +22,9 @@
 //!
 //! translateY is implemented as a relative-position `top` inset: taffy applies
 //! relative insets after layout, so — like a CSS transform — siblings never move.
-//! gpui has no scale transform for `div`s at the pinned rev (only `svg`
-//! transformations), so `menu-in`/`dialog-in` approximate their scale component
-//! with fade + translate.
+//! gpui has no scale transform for `div`s (only `svg` transformations), so
+//! `menu-in`/`dialog-in` approximate their scale component with fade +
+//! translate.
 
 use std::{
     cell::RefCell,
@@ -462,7 +462,7 @@ pub const COLLAPSE: MotionSpec = MotionSpec::new(180, EASE_OUT);
 /// ease-out, for a move the reader caused rather than one they are dragging.
 pub const LAYOUT: MotionSpec = MotionSpec::new(200, EASE_OUT);
 /// Diff-pane chevron rotate: 200ms (§1.11; approximated as a crossfade — gpui
-/// divs have no rotation transform at the pinned rev, same caveat as scale).
+/// divs have no rotation transform).
 pub const CHEVRON: MotionSpec = MotionSpec::new(200, EASE);
 /// Rail-tick / scroll-to-row glide: 500ms ease-in-out over the whole distance
 /// (Electron parity — the original rail rode the browser's native smooth

@@ -1,15 +1,12 @@
 //! Undo and redo, as coalesced snapshots.
 //!
-//! A whole [`Doc`] per step rather than a diff. That is what [`ui::input::TextField`]
-//! settled on for a string, and the argument carries: a document held in memory
-//! is small next to the machinery a transaction log needs, and a snapshot cannot
-//! be wrong about what it restores. Steps, not keystrokes — a run of typing
-//! coalesces into one, so the limit is deeper than it looks.
+//! A step holds a whole [`Doc`], as [`ui::input::TextField`]'s holds its
+//! string. The limit counts steps, not keystrokes: a run of typing coalesces
+//! into one.
 //!
-//! Coalescing is by **adjacency rather than by a pause**, so there is no timing
-//! threshold to invent: the next edit joins the last group when it is the same
-//! kind and picks up where that one left off. Anything else — a motion, a
-//! structural change, a click — starts a new group.
+//! The next edit joins the last group when it is the same kind and picks up
+//! where that one left off; time between edits plays no part. Anything else —
+//! a motion, a structural change, a click — starts a new group.
 
 use std::rc::Rc;
 use ui::history::SnapshotHistory;
@@ -19,10 +16,6 @@ use markdown::{Cursor, Doc, Selection};
 use crate::{anchor::Anchor, editor::Mode};
 
 /// How many steps a document keeps.
-///
-/// Deeper than a text field's, because a document is the thing people actually
-/// walk backwards through, and bounded because an unbounded history of a
-/// growing document is a slow leak nothing reclaims.
 pub const DEFAULT_UNDO_LIMIT: usize = 100;
 
 /// What an edit did, so a run of the same kind can coalesce into one step

@@ -135,14 +135,14 @@ impl Axes {
 /// ```
 ///
 /// Returns an element for the caller to fill, the way [`crate::stack::row`]
-/// does — it takes no children and lays nothing out, so the pane stays the
-/// app's and only its scroll behaviour is decided here. The id is gpui's
-/// requirement, not ours: a scroll container has state to track.
+/// does: it takes no children and lays nothing out. gpui keys a scroll
+/// container's state by its id.
 ///
 /// A horizontal pane also contains a sideways gesture ([`contain_sideways`]).
 ///
-/// `Axes::Both` inherits gpui's dominant-axis lock — a diagonal gesture moves
-/// one axis, not two. gpui exposes no builder for `allow_concurrent_scroll`.
+/// gpui locks a trackpad gesture to its dominant axis once it has moved a few
+/// pixels, so under `Axes::Both` a diagonal gesture moves one axis, not two.
+/// gpui exposes no builder for `allow_concurrent_scroll`.
 pub fn pane(id: impl Into<ElementId>, axes: Axes) -> Stateful<Div> {
     scrolls(div().id(id), axes)
 }
@@ -150,12 +150,8 @@ pub fn pane(id: impl Into<ElementId>, axes: Axes) -> Stateful<Div> {
 /// [`pane`], keeping the wheel it can act on: the pane a consumer nests inside
 /// another and never wires a handle to.
 ///
-/// [`claim_wheel`] asks the caller for a [`ScrollHandle`] and a [`ClaimState`],
-/// because the caller usually has the handle already — it is scrolling the pane
-/// from elsewhere. A bounded box inside someone else's page has neither, and a
-/// pane that is only ever read by the wheel that moves it should not make a
-/// consumer hold two fields to stop it dragging the page behind it. Both live
-/// in keyed element state here, so the pane is still one call.
+/// Where [`claim_wheel`] takes the caller's [`ScrollHandle`] and
+/// [`ClaimState`], this keeps both in keyed element state under `id`.
 ///
 /// ```ignore
 /// scroll::claiming_pane("output", Axes::Vertical, window, cx).child(text)

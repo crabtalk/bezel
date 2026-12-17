@@ -1,15 +1,10 @@
-//! Table — for rows that are *tuples*.
+//! Table — for rows that are *tuples*, whose columns line up.
 //!
-//! Most lists of things in this library are records, and a record reads better
-//! as a card: [`group_box`](crate::widgets::Scaffolding::group_box) + `card_row` + `row_title` +
-//! `meta_line` already does that, and does it better than a table would. Reach
-//! for this one only when the third column of every row has to line up, because
-//! reading *down* it is the point.
+//! A list of records is a card list instead:
+//! [`group_box`](crate::widgets::Scaffolding::group_box) + `card_row` +
+//! `row_title` + `meta_line`.
 //!
-//! Which is also the failure this component exists to prevent. A header and a
-//! body that size their own cells drift apart the moment either changes, and
-//! nothing catches it — both halves look right on their own. So the columns are
-//! declared once and shared:
+//! The columns are declared once and shared by the header and every row:
 //!
 //! ```ignore
 //! const COLUMNS: &[Column] = ..;                     // one declaration
@@ -30,7 +25,7 @@
 //!
 //! Sorting is the caller's: [`next_sort`] says what a click on a heading means,
 //! the caller sorts its own rows, and this module paints the arrow. Nothing here
-//! holds data, so nothing here can hold it out of date.
+//! holds data.
 
 use gpui::{AnyElement, Pixels, SharedString, div, prelude::*, px, relative};
 
@@ -47,9 +42,6 @@ pub enum Width {
 }
 
 /// Which edge a cell's content sits against.
-///
-/// There is no `Center`, deliberately: in a column of data it is almost always
-/// the wrong answer, and offering it is how tables end up with one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Align {
     Start,
@@ -82,8 +74,7 @@ impl Column {
         self
     }
 
-    /// Right-align this column — what a number wants, so its digits line up by
-    /// place value rather than by however wide the last one was.
+    /// Right-align this column, so a number's digits line up by place value.
     pub fn align_end(mut self) -> Self {
         self.align = Align::End;
         self
@@ -99,10 +90,6 @@ pub struct Sort {
 
 /// What a click on `column`'s heading means: the sorted column reverses, any
 /// other column starts ascending.
-///
-/// Starting fresh rather than inheriting the previous column's direction is the
-/// part worth being deliberate about — carrying it over means clicking a new
-/// heading can sort it descending, which reads as the table ignoring the click.
 pub fn next_sort(current: Option<Sort>, column: usize) -> Sort {
     match current {
         Some(sort) if sort.column == column => Sort {
@@ -116,8 +103,7 @@ pub fn next_sort(current: Option<Sort>, column: usize) -> Sort {
     }
 }
 
-/// Horizontal padding on every cell, header and body alike — the one number
-/// that has to agree for columns to line up.
+/// Horizontal padding on every cell, header and body alike.
 pub const CELL_X: f32 = 12.0;
 /// Vertical padding on every body cell.
 pub const CELL_Y: f32 = 9.0;
@@ -149,8 +135,7 @@ pub fn header(theme: &Theme) -> gpui::Div {
 /// One heading. `sorted` carries the direction when this is the sorted column,
 /// and `None` when it is not.
 ///
-/// Returns a plain `Div` like the rest of this crate: a table that does not sort
-/// simply never adds the `.id`/`.on_click` that would make it.
+/// A sortable heading is this `Div` given an `.id` and an `.on_click`.
 pub fn header_cell(theme: &Theme, column: &Column, sorted: Option<bool>) -> gpui::Div {
     cell_frame(column)
         .truncate()

@@ -476,8 +476,8 @@ pub fn rail(
 // Transient — the same bar, only while the content moves
 // ---------------------------------------------------------------------------
 
-/// How long the thumb stays after the last scroll before fading — the idle
-/// window *is* the fade, because the fork's `Animation` has no delay.
+/// How long the thumb stays after the last scroll before fading. gpui's
+/// `Animation` has no delay; the idle window is the fade.
 pub const TRANSIENT_IDLE: Duration = Duration::from_millis(1000);
 
 /// The show-and-fade state behind [`transient`]: the last frame's scroll

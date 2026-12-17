@@ -641,11 +641,9 @@ pub fn render(doc: &Doc, caption: Caption, window: &mut Window, cx: &mut App) ->
 
 /// Render a document with a caret and a selection in it.
 ///
-/// Both are paint-time concerns and nothing else: they read their positions off
-/// the shaped text's own layout handle, the same way the inline-code wash does,
-/// so nothing about layout depends on where the caret sits. An editor supplies
-/// the selection and owns the focus and the keys; painting a caret and a few
-/// quads is not worth a second renderer.
+/// Both are painted from the shaped text's own layout handle, the same way the
+/// inline-code wash is; layout does not depend on where the caret sits. The
+/// editor supplies the selection and owns the focus and the keys.
 pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut App) -> AnyElement {
     let theme = editing.theme(cx);
     let Editing {

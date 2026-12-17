@@ -84,7 +84,6 @@ tree-sitter-bash = "0.25"
 tree-sitter-toml-ng = "0.7"
 tree-sitter-html = "0.23"
 tree-sitter-css = "0.25"
-# Lucide. `bezel-icons` names 84 of its 1834 statics; the linker drops the rest.
 # The parser gpui paints SVGs with, used by the icon tests to prove a generated
 # document renders rather than merely looking like markup.
 usvg = "0.49"
@@ -103,7 +102,8 @@ wasm-bindgen = "0.2"
 image = { version = "0.25", default-features = false }
 tracing = "0.1"
 
-# Our GPUI fork, published from crabtalk/gpui; the keys are what the source imports.
+# The bezel-gpui packages, published from crabtalk/gpui; the keys are what the
+# source imports.
 gpui = { package = "bezel-gpui", version = "0.4.1", features = ["headless-renderer"] }
 gpui_platform = { package = "bezel-gpui-platform", version = "0.4.1", default-features = false, features = [
     "font-kit",

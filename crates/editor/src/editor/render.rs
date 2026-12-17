@@ -396,9 +396,7 @@ impl Render for Editor {
                     el
                 }
             })
-            // No focus ring. A ring says *widget*, and a document is not one —
-            // the caret already paints only while focused, so a box around the
-            // whole page is a second, louder signal for the same fact.
+            // No focus ring; the caret paints only while focused.
             .relative()
             .child(input)
             // A height drag holds the resize cursor wherever the pointer

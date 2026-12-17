@@ -250,15 +250,12 @@ pub trait Controls: ThemeExt {
     }
 
     /// The face of a select: current value plus a chevron, shaped and toned like
-    /// [`crate::input::TextField`] so a form of fields and selects reads as one
-    /// system. One look, open or shut — the menu hanging under it is what says
-    /// which it is.
+    /// [`crate::input::TextField`]. One look, open or shut.
     ///
-    /// There is no `Select` component, deliberately — a select IS this trigger
-    /// plus [`crate::popover::anchored_menu_below`] over
-    /// [`crate::popover::menu_row`]s, and the caller already owns the open
-    /// state and the selection. Wrapping that in a struct would buy an
-    /// abstraction and cost the caller its control over both.
+    /// There is no `Select` component: a select is this trigger plus
+    /// [`crate::popover::anchored_menu_below`] over
+    /// [`crate::popover::menu_row`]s, with the open state and the selection
+    /// the caller's.
     fn select_trigger(&self, label: impl Into<SharedString>) -> Div {
         self.select_trigger_with(None::<Div>, label)
     }

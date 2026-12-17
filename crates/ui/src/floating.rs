@@ -30,26 +30,22 @@ use gpui::{
 use motion::Painter;
 
 /// Redraw rate while a panel is being dragged, beside [`motion`]'s 30 for
-/// spinners and 60 for hover fades.
-///
-/// The rate is the point of the exercise: gpui's own drag redraws the whole
-/// window once per *pointer sample*, and a pointer reports far faster than a
-/// window can paint.
+/// spinners and 60 for hover fades. gpui's own drag redraws the whole window
+/// once per pointer sample, and a pointer reports faster than a window paints.
 const DRAG_FPS: f32 = 60.0;
 
 /// How long a claim outlives the move that took it. A pointer holding still
 /// has nothing to paint, so the clock parks and the next move claims again.
 const DRAG_LEASE: Duration = Duration::from_millis(200);
 
-/// How far the pointer travels before a press becomes a drag — gpui's own
-/// `DRAG_THRESHOLD`, which this gesture no longer goes through.
+/// How far the pointer travels before a press becomes a drag: the value of
+/// gpui's `DRAG_THRESHOLD`.
 const THRESHOLD: f64 = 2.0;
 
 /// Where a panel sits, and where inside it the pointer took hold. A field of
-/// the view that mounts the panel, like [`crate::scroll::ScrollbarState`] —
-/// and, for the same reason, carrying its own [`Painter`]: a drag runs in
-/// event-dispatch context, where the window cannot resolve which view is
-/// asking to be redrawn.
+/// the view that mounts the panel, like [`crate::scroll::ScrollbarState`]. It
+/// carries its own [`Painter`]: a drag runs in event-dispatch context, where
+/// the window cannot resolve which view is asking to be redrawn.
 #[derive(Clone)]
 pub struct Floating {
     /// `None` until the first drag: the panel opens at the `home` its host

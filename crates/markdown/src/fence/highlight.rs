@@ -1,10 +1,8 @@
 //! Who colors a fenced block.
 //!
-//! `markdown` names no highlighter. The one this crate would otherwise reach
-//! for is tree-sitter, whose C cannot be built for `wasm32-unknown-unknown` —
-//! there is no libc to compile it against — so a web build would carry a
-//! dependency it can never link. Installed once at boot like the theme
-//! palette, and read at paint.
+//! `markdown` names no highlighter; the app installs one once at boot, like
+//! the theme palette, and it is read at paint. tree-sitter's C does not build
+//! for `wasm32-unknown-unknown`.
 
 use std::ops::Range;
 

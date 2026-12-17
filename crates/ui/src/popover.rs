@@ -2,10 +2,10 @@
 //! animation, outside-click dismissal, and pure keyboard-navigation + search
 //! reducers shared by every picker and menu (feature-inventory §1.12 popovers).
 //!
-//! gpui pattern (examples/popover.rs at the pinned rev): the trigger element
-//! conditionally children a `deferred(anchored().child(content))` — deferred
-//! paints on a floating layer above everything, anchored positions it relative
-//! to the trigger (or an explicit point for context menus).
+//! The trigger element conditionally children a
+//! `deferred(anchored().child(content))`: deferred paints on a floating layer
+//! above everything, anchored positions it relative to the trigger (or an
+//! explicit point for context menus).
 //!
 //! Pure logic (wrap-around list navigation, ranked substring filtering, key
 //! classification) lives in free functions with unit tests; the elements only

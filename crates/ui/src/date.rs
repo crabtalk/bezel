@@ -1,20 +1,12 @@
 //! [`Calendar`] — a date picker: the closed face of a select over an anchored
 //! month grid.
 //!
-//! An entity for the same reason [`crate::combobox::Combobox`] is one. It owns
-//! navigation state the app has no opinion about — which month is on screen,
-//! where the keyboard cursor sits — and reports the one thing the app does care
-//! about, through [`CalendarEvent`]. A select needs no such component, because a
-//! select has no state but the caller's; a calendar does.
+//! The entity owns which month is on screen and where the keyboard cursor
+//! sits, and reports the chosen day through [`CalendarEvent`].
 //!
-//! [`Date`] is bezel's own, deliberately. chrono is already in the graph under
-//! gpui, so taking it would cost nothing to compile — and would make it a
-//! *public* dependency, so a consumer declaring its own `chrono` would end up
-//! with two incompatible ones. That is the split-graph failure `bezel::gpui`
-//! exists to prevent, and it buys nothing here: a picker needs no timezones, no
-//! parsing and no formatting. It needs the civil calendar, which is sixty lines
-//! and pure — everything above the horizontal rule below is testable without a
-//! window, and is tested.
+//! [`Date`] is bezel's own civil-calendar type; no `chrono` type is in the
+//! public API. Everything above the horizontal rule below is pure and runs
+//! without a window.
 //!
 //! ```ignore
 //! ui::date::init(cx);   // once, at startup
@@ -37,9 +29,8 @@ use crate::{icons, popover, widgets, widgets::Controls};
 
 /// A day in the proleptic Gregorian calendar.
 ///
-/// Fields are private and [`Date::new`] is checked, so nothing downstream —
-/// including the grid below — ever has to ask whether a date is real. Ordering
-/// is chronological, which is what the field order buys.
+/// Every `Date` is a real day: fields are private and [`Date::new`] is
+/// checked. Ordering is chronological.
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
 pub struct Date {
     year: i32,
@@ -49,8 +40,7 @@ pub struct Date {
 
 impl Date {
     /// `None` unless the day exists: month in `1..=12`, day within that month's
-    /// own length, in that year — so 29 February answers differently depending
-    /// on the year, which is the whole point of asking.
+    /// length in that year.
     pub fn new(year: i32, month: u8, day: u8) -> Option<Self> {
         if !(1..=12).contains(&month) || day < 1 || day > days_in_month(year, month) {
             return None;
@@ -155,8 +145,7 @@ pub enum Weekday {
 }
 
 impl Weekday {
-    /// Days from Monday. Monday rather than Sunday only because something had
-    /// to be zero; [`month_grid`] takes the week's start as an argument.
+    /// Days from Monday. [`month_grid`] takes the week's start as an argument.
     pub fn index(self) -> u8 {
         self as u8
     }
@@ -223,12 +212,9 @@ pub const GRID_CELLS: usize = GRID_ROWS * 7;
 /// The block a month is drawn in: 42 real dates, beginning on the `start`
 /// weekday on or before the 1st.
 ///
-/// Six rows even for a February that fits in four, so the card never changes
-/// height as you page months — a popover that resizes under the pointer moves
-/// the day you were about to click. Leading and trailing cells are real dates
-/// from the neighbouring months rather than blanks, which makes
-/// `cell.month() != month.month()` the only test a cell needs and leaves
-/// clicking one meaningful.
+/// Always six rows, so the card keeps its height as months page. Leading and
+/// trailing cells are real dates from the neighbouring months:
+/// `cell.month() != month.month()` tells them apart.
 pub fn month_grid(month: Date, start: Weekday) -> [Date; GRID_CELLS] {
     let first = Date {
         year: month.year,

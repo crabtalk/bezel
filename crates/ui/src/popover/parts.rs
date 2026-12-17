@@ -56,8 +56,8 @@ pub fn menu_row(theme: &Theme, active: bool, fade: Option<Fade>) -> gpui::Div {
 
 /// Small uppercase section heading inside a floating menu (the reference
 /// `MenuHeading`): `px-2 pb-1 pt-1.5 uppercase tracking-[0.1em]
-/// text-muted-foreground/60`. gpui has no letter-spacing at the pinned rev;
-/// the tracking is approximated with hair spaces.
+/// text-muted-foreground/60`. gpui has no letter-spacing; the tracking is
+/// approximated with hair spaces.
 pub fn menu_heading(theme: &Theme, label: impl Into<SharedString>) -> gpui::Div {
     let label = label.into();
     div()
