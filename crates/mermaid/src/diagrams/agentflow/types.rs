@@ -8,9 +8,6 @@ pub use crate::diagrams::flowchart::types::{
     ArrowType, DocItem, FlowDir, FlowText, LabelType, LinkInfo, Node, Payload, Stroke, Vertex,
 };
 
-/// A parsed agentflow: the database the parser fills.
-pub type AgentflowModel = super::db::AgentflowDb;
-
 /// Metadata an element's `@{ … }` blocks gave it.
 pub type Metadata = Map;
 
@@ -168,16 +165,7 @@ pub struct ElementMapping {
 pub enum DiagnosticId {
     ShapeUnsupported,
     ShapeRemoved,
-    EdgeOperatorUnsupported,
-    ReferenceEdgeLabelRejected,
-    ConnectorRefUnresolved,
-    ConnectorRefNotAConnector,
-    MetadataKeyMisapplied,
-    DuplicateIdNode,
-    ReservedSyntheticId,
     ContainmentViolation,
-    EdgeSemanticContradiction,
-    FlowNoInput,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]

@@ -18,5 +18,5 @@ cx.subscribe(&palette, |view, _, event, cx| match event {
 ```
 
 - `Selected` carries an index into the list given to `new`, never into the filtered view.
-- The palette paints its card only. Mount it yourself, usually in `popover::modal_glass`, and call `focus` once it is mounted.
+- The palette paints its card only. Mount it yourself, usually in `popover::modal`, and call `focus` once it is mounted.
 - Keys: `up`/`down`, `ctrl-p`/`ctrl-n`, `enter`, `escape`.

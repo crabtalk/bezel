@@ -118,8 +118,8 @@ pub fn band() -> gpui::Hsla {
 }
 
 /// One footer key-cap (22px, rounded-5, `white/[0.05]`) holding arbitrary
-/// children — the base of [`key_hint`]/[`key_hint_pair`] and the search-bar
-/// chips ("⌘K", "esc").
+/// children — the base of [`key_hint_text`] and the search-bar chips ("⌘K",
+/// "esc").
 pub fn key_cap(_theme: &Theme) -> gpui::Div {
     div()
         .h(px(22.0))
@@ -141,24 +141,6 @@ pub(super) fn key_hint_label(theme: &Theme, label: &'static str) -> gpui::Div {
         .child(SharedString::from(label))
 }
 
-/// A footer legend: one icon key-cap + tiny verb (the add-space palette's
-/// footer voice, shared by the pickers).
-pub fn key_hint(theme: &Theme, icon: impl Into<Icon>, label: &'static str) -> gpui::Div {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(5.0))
-        .child(
-            key_cap(theme).child(
-                crate::icons::icon(icon)
-                    .size(px(12.5))
-                    .text_color(theme.text_muted.opacity(0.7)),
-            ),
-        )
-        .child(key_hint_label(theme, label))
-}
-
 /// A footer legend whose cap holds a WORD ("tab", "esc") instead of a glyph
 /// — for keys with no icon in the set.
 pub fn key_hint_text(
@@ -177,36 +159,6 @@ pub fn key_hint_text(
                 .font_family(theme.font_mono.clone())
                 .text_color(theme.text_muted.opacity(0.7))
                 .child(cap.into()),
-        )
-        .child(key_hint_label(theme, label))
-}
-
-/// A footer legend whose cap holds TWO glyphs split by a hairline
-/// ("[ ↑ | ↓ ] Navigate") sharing one verb.
-pub fn key_hint_pair(
-    theme: &Theme,
-    first: impl Into<Icon>,
-    second: impl Into<Icon>,
-    label: &'static str,
-) -> gpui::Div {
-    div()
-        .flex()
-        .flex_row()
-        .items_center()
-        .gap(px(5.0))
-        .child(
-            key_cap(theme)
-                .child(
-                    crate::icons::icon(first)
-                        .size(px(12.5))
-                        .text_color(theme.text_muted.opacity(0.7)),
-                )
-                .child(div().w(px(1.0)).h(px(11.0)).bg(theme.border))
-                .child(
-                    crate::icons::icon(second)
-                        .size(px(12.5))
-                        .text_color(theme.text_muted.opacity(0.7)),
-                ),
         )
         .child(key_hint_label(theme, label))
 }
@@ -247,21 +199,6 @@ pub fn search_line(theme: &Theme, input: AnyElement) -> gpui::Div {
                 .text_color(theme.text_faint),
         )
         .child(div().flex_1().child(input))
-}
-
-/// A bordered trailing menu section (the reference picker action groups /
-/// branch-picker worktree block: `mt-1 flex flex-col gap-0.5 border-t
-/// border-white/[0.06] pt-1` — the hairline runs edge-to-edge of the card's
-/// p-1 inset, unlike [`divider`]'s mx-1).
-pub fn menu_section(theme: &Theme) -> gpui::Div {
-    div()
-        .mt(px(4.0))
-        .pt(px(4.0))
-        .border_t_1()
-        .border_color(theme.border_faint)
-        .flex()
-        .flex_col()
-        .gap(px(2.0))
 }
 
 // ---------------------------------------------------------------------------
@@ -326,21 +263,6 @@ pub fn dialog_body(theme: &Theme, copy: impl Into<SharedString>) -> gpui::Div {
         .child(copy.into())
 }
 
-/// Dialog text-field frame: `rounded-lg border border-white/[0.08]
-/// bg-white/[0.04] px-3 py-2`.
-pub fn dialog_field(theme: &Theme, input: AnyElement) -> gpui::Div {
-    div()
-        .w_full()
-        .px(px(12.0))
-        .py(px(8.0))
-        .rounded(px(Theme::button_radius()))
-        .border_1()
-        .border_color(theme.border)
-        .bg(ink(0.04))
-        .text_style(TextStyle::Body)
-        .child(input)
-}
-
 /// Pulsing skeleton rows shown while a list loads (the reference:
 /// `h-7 animate-pulse rounded-md bg-white/[0.04]`). Each row enters the wave
 /// after the one above it.
@@ -367,16 +289,4 @@ pub fn redacted_rows(
                 .opacity(0.35 + 0.4 * motion::pulse_wave(phase))
         }))
         .into_any_element()
-}
-
-/// Inline error row. A retry control is the caller's child.
-pub fn error_row(theme: &Theme, message: impl Into<SharedString>) -> gpui::Div {
-    div()
-        .flex()
-        .flex_col()
-        .gap(px(6.0))
-        .p(px(Theme::SPACE))
-        .text_style(TextStyle::Callout)
-        .text_color(theme.danger)
-        .child(message.into())
 }

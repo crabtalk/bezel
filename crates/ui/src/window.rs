@@ -173,11 +173,6 @@ pub fn content_fill(floating: bool, theme: &Theme) -> Hsla {
     }
 }
 
-/// [`content_fill`] for a [`resting`] card.
-pub fn resting_fill(theme: &Theme) -> Hsla {
-    theme::over(theme.content_resting_bg(), theme.sidebar_bg())
-}
-
 fn card(fill: Hsla, theme: &Theme) -> Div {
     div()
         .bg(fill)

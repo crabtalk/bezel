@@ -21,8 +21,7 @@ pub struct Section {
     pub title: &'static str,
     /// Where the component is written. Customisation here is editing the
     /// source, so the path is the most useful line of documentation there is.
-    /// `None` for a component the rail lists but the library has not built.
-    pub source: Option<&'static str>,
+    pub source: &'static str,
     /// The demos on this page, in the order they are painted. Empty while a
     /// section is still one undivided body: the page renders it whole and its
     /// doc page gets a single preview.
@@ -43,7 +42,7 @@ pub(crate) const fn section(
     Section {
         key,
         title,
-        source: Some(source),
+        source,
         examples: &[],
     }
 }
@@ -59,27 +58,8 @@ pub(crate) const fn section_of(
     Section {
         key,
         title,
-        source: Some(source),
+        source,
         examples,
-    }
-}
-
-/// A component the rail lists but the library does not have yet. Its page says
-/// what the remaining work is, which is what turns the rail into a measure of
-/// what is left rather than a list of what exists.
-///
-/// Unused as of the pagination commit — every row in the catalog now has a
-/// source, which is a milestone rather than a reason to delete the mechanism.
-/// The convention (a `planned()` row plus an arm in [`PLANNED_BODIES`], and a
-/// test that fails until both are dropped together) is what the next unbuilt
-/// component will be declared with.
-#[allow(dead_code)]
-pub(crate) const fn planned(key: &'static str, title: &'static str) -> Section {
-    Section {
-        key,
-        title,
-        source: None,
-        examples: &[],
     }
 }
 
@@ -639,11 +619,6 @@ pub const COMPONENTS: &[Group] = &[
         ],
     },
 ];
-
-/// The keys [`Gallery::section_body`] answers with a TODO page. Listed rather
-/// than derived because the arms cannot be enumerated at runtime; a test keeps
-/// this in step with the [`planned`] rows.
-pub const PLANNED_BODIES: &[&str] = &[];
 
 pub(crate) fn section_at(key: &str) -> Option<&'static Section> {
     TABS.iter()

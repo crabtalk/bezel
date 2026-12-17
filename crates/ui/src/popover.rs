@@ -13,7 +13,6 @@
 
 use crate::{icons, stack};
 use gpui::{AnyElement, ElementId, IntoElement, Pixels, SharedString, div, prelude::*, px};
-use icons::Icon;
 use motion::{self as motion, AnimationExt as _, Fade, PULSE, Painter};
 use theme::{TextStyle, Theme, Typeset, ink};
 

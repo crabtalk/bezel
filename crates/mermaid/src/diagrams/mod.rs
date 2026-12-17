@@ -99,9 +99,9 @@ pub enum Model {
     Swimlane(Box<swimlane::SwimlaneDb>),
 }
 
-/// The type `kind`, when this build has it.
-pub fn diagram(kind: Kind) -> Option<&'static dyn Diagram> {
-    Some(match kind {
+/// The type `kind`.
+pub fn diagram(kind: Kind) -> &'static dyn Diagram {
+    match kind {
         Kind::GitGraph => &git::GitGraph,
         Kind::Gantt => &gantt::Gantt,
         Kind::Info => &info::Info,
@@ -135,7 +135,7 @@ pub fn diagram(kind: Kind) -> Option<&'static dyn Diagram> {
         Kind::Swimlane => &swimlane::Swimlane,
         Kind::Agentflow => &agentflow::Agentflow,
         Kind::Usecase => &usecase::Usecase,
-    })
+    }
 }
 
 /// A parsed diagram that draws itself.

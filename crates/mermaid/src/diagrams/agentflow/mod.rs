@@ -3,7 +3,6 @@
 
 pub mod color_slots;
 pub mod db;
-pub mod diagnostics;
 pub mod graph;
 pub mod lexer;
 pub mod parser;

@@ -48,17 +48,6 @@ pub fn ghost_label(id: impl Into<ElementId>, label: impl Into<SharedString>) -> 
     })
 }
 
-/// An overlay over its parent that paints [`Theme::drop_target`] while files
-/// are dragged over it. It takes no drop: the parent's `on_drop` does. Draw
-/// it last, over a `relative` parent.
-pub fn file_drop_wash(theme: &Theme) -> gpui::Div {
-    let wash = theme.drop_target;
-    div()
-        .absolute()
-        .inset_0()
-        .drag_over::<gpui::ExternalPaths>(move |style, _, _, _| style.bg(wash))
-}
-
 mod element;
 mod state;
 

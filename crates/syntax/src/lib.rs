@@ -25,7 +25,6 @@
 use std::ops::Range;
 use theme::HighlightKind;
 
-pub mod document;
 pub mod grammars;
 pub mod lang;
 pub mod registry;

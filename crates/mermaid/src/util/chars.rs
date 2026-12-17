@@ -102,19 +102,6 @@ pub fn digits_end(src: &str, from: usize) -> usize {
     })
 }
 
-/// The UTF-16 unit after the character at byte `at`, as `charCodeAt(i + 1)`
-/// reads it, and the byte where that unit's character starts. After an
-/// astral character it is the second half of the pair, which is none of
-/// these tests' characters.
-pub fn code_after(src: &str, at: usize) -> (u32, usize) {
-    let width = width_at(src, at);
-    if width == 4 {
-        (0xdc00, at + 4)
-    } else {
-        (code_at(src, at + width), at + width)
-    }
-}
-
 /// `text.slice(1, -1)`: `text` without its first and last bytes, which are
 /// ASCII delimiters.
 pub fn inner(text: &str) -> &str {

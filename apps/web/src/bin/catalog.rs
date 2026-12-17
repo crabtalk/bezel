@@ -30,15 +30,11 @@ fn main() {
                 if k > 0 {
                     out.push(',');
                 }
-                let source = match section.source {
-                    Some(path) => quote(path),
-                    None => "null".to_string(),
-                };
                 out.push_str(&format!(
                     "{{\"key\":{},\"title\":{},\"source\":{},\"examples\":[",
                     quote(section.key),
                     quote(section.title),
-                    source
+                    quote(section.source)
                 ));
                 for (e, example) in section.examples.iter().enumerate() {
                     if e > 0 {

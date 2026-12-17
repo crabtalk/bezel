@@ -46,10 +46,6 @@ impl RailroadDb {
         self.by_name.insert(rule.name.clone(), self.rules.len());
         self.rules.push(rule);
     }
-
-    pub fn get_rule(&self, name: &str) -> Option<&RailroadRule> {
-        self.by_name.get(name).map(|&at| &self.rules[at])
-    }
 }
 
 impl Serialize for RailroadDb {

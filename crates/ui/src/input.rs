@@ -496,7 +496,6 @@ pub struct TextField {
     /// What the text is set in. Its leading is a multiple of the painted size,
     /// so the whole line box follows [`theme::AppExt::set_base_text_size`].
     metrics: Metrics,
-    mono: bool,
     blink: Blink,
     /// Set by anything that moves the caret, cleared once a frame has scrolled
     /// it back into view.
@@ -551,7 +550,6 @@ impl TextField {
             last_edit: None,
             key_context: None,
             metrics: TextStyle::Body.into(),
-            mono: false,
             blink: Blink::default(),
             follow_caret: false,
             last_caret_shape: CaretShape::Bar,
@@ -569,12 +567,6 @@ impl TextField {
     /// anything behavioural parked in it.
     pub fn with_undo_limit(mut self, limit: usize) -> Self {
         self.history.set_limit(limit);
-        self
-    }
-
-    /// Use the current theme's monospace family for text and placeholder.
-    pub fn with_mono(mut self) -> Self {
-        self.mono = true;
         self
     }
 

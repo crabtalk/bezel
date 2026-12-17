@@ -98,15 +98,6 @@ pub fn num(value: f64) -> Num {
     Num(value)
 }
 
-/// [`num`] appended to `out`.
-pub fn push_num(out: &mut String, value: f64) {
-    let mut buf = [0u8; 16];
-    match digits(value, &mut buf) {
-        Some(text) => out.push_str(text),
-        None => out.push_str(&js::num_str(js::round(value * 100.0) / 100.0)),
-    }
-}
-
 /// `value` to two decimals in `buf`, or `None` past what `buf` holds.
 fn digits(value: f64, buf: &mut [u8; 16]) -> Option<&str> {
     let n = js::round(value * 100.0);

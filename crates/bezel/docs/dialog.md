@@ -26,4 +26,3 @@ popover::modal(
 - The scrim press is the last argument; `.on_mouse_down_out` from outside cannot reach it.
 - The buttons, and whether `escape` closes it, are the caller's.
 - No exit animation: a `Popup` holding it closes with `Popup::close`.
-- `modal_glass` is the lighter scrim for a glass-tinted card.

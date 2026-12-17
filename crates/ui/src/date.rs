@@ -307,7 +307,6 @@ pub struct Calendar {
     menu: popover::Popup<()>,
     placeholder: SharedString,
     focus_handle: FocusHandle,
-    week_start: Weekday,
 }
 
 impl EventEmitter<CalendarEvent> for Calendar {}
@@ -324,7 +323,6 @@ impl Calendar {
             // One stop per picker, like the combobox: the grid is keyboard-
             // driven from here, so nothing inside it takes focus of its own.
             focus_handle: cx.focus_handle().tab_stop(true),
-            week_start: Weekday::Monday,
         }
     }
 
@@ -332,11 +330,6 @@ impl Calendar {
     pub fn with_selection(mut self, date: Date) -> Self {
         self.selected = Some(date);
         self.cursor = date;
-        self
-    }
-
-    pub fn with_week_start(mut self, start: Weekday) -> Self {
-        self.week_start = start;
         self
     }
 
@@ -418,7 +411,7 @@ impl Calendar {
     fn card(&self, theme: &Theme, cx: &mut Context<Self>) -> gpui::AnyElement {
         let month = self.cursor;
         let heading = format!("{} {}", MONTHS[month.month() as usize - 1], month.year());
-        let grid = month_grid(month, self.week_start);
+        let grid = month_grid(month, Weekday::Monday);
 
         popover::popover_card(theme)
             .p(px(8.0))
@@ -458,7 +451,7 @@ impl Calendar {
                 div()
                     .flex()
                     .flex_row()
-                    .children(weekday_labels(self.week_start).map(|label| {
+                    .children(weekday_labels(Weekday::Monday).map(|label| {
                         div()
                             .w(px(CELL))
                             .text_align(gpui::TextAlign::Center)

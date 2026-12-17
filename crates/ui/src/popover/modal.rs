@@ -38,51 +38,15 @@ pub fn modal(
     card: AnyElement,
     on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
 ) -> AnyElement {
-    modal_with(id, viewport, card, DIALOG_RADIUS, 0.6, on_dismiss)
-}
-
-/// [`modal`] for glass-tinted cards (the add-space palette): a LIGHTER scrim,
-/// so the material card reads like the popovers — the standard 0.6 dim buried
-/// the backdrop hue under the blur and the palette came out a flat grey slab
-/// next to the hue-inheriting menus (user report).
-///
-/// The radius is [`Theme::surface_radius`], not a parameter: a glass-tinted
-/// modal *is* a popover surface, and the parameter this used to take carried
-/// the doc line "must match the card's rounding" — a footgun handed to the
-/// caller in writing.
-pub fn modal_glass(
-    id: impl Into<ElementId>,
-    viewport: gpui::Size<Pixels>,
-    card: AnyElement,
-    on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> AnyElement {
-    modal_with(
-        id,
-        viewport,
-        card,
-        Theme::surface_radius(),
-        0.35,
-        on_dismiss,
-    )
-}
-
-pub(super) fn modal_with(
-    id: impl Into<ElementId>,
-    viewport: gpui::Size<Pixels>,
-    card: AnyElement,
-    corner_radius: f32,
-    scrim: f32,
-    on_dismiss: impl Fn(&gpui::MouseDownEvent, &mut gpui::Window, &mut gpui::App) + 'static,
-) -> AnyElement {
     let id = id.into();
     let card =
-        crate::surface::popover(id.clone(), corner_radius, move |_, _, _| card).into_any_element();
+        crate::surface::popover(id.clone(), DIALOG_RADIUS, move |_, _, _| card).into_any_element();
     layer(
         div()
             .occlude()
             .w(viewport.width)
             .h(viewport.height)
-            .bg(scrim_alpha(scrim))
+            .bg(scrim_alpha(0.6))
             .flex()
             .items_center()
             .justify_center()

@@ -7,7 +7,6 @@ use gpui::{
     div, prelude::*, px,
 };
 use icons::Icon;
-use motion::Fade;
 use theme::{ControlSize, Sizing, Theme};
 
 use super::{ButtonRole, ButtonStyle, buttons::appearance};
@@ -23,7 +22,6 @@ pub struct Button {
     style: ButtonStyle,
     size: ControlSize,
     role: Option<ButtonRole>,
-    fade: Option<Fade>,
     enabled: bool,
     refinement: StyleRefinement,
     activate: Option<Rc<Activation>>,
@@ -41,7 +39,6 @@ impl Button {
             style: ButtonStyle::Ghost,
             size: ControlSize::Regular,
             role: None,
-            fade: None,
             enabled: true,
             refinement: StyleRefinement::default(),
             activate: None,
@@ -72,11 +69,6 @@ impl Button {
     /// Hide the visual label while retaining its accessible name.
     pub fn label_hidden(mut self) -> Self {
         self.label_hidden = true;
-        self
-    }
-
-    pub fn hover_fade(mut self, fade: Fade) -> Self {
-        self.fade = Some(fade);
         self
     }
 
@@ -117,10 +109,8 @@ impl RenderOnce for Button {
             .when(self.label_hidden, |el| {
                 el.px(px(0.0)).w(px(self.size.height()))
             });
-        let fade = if enabled { self.fade } else { None };
-        let plain_ghost = self.style == ButtonStyle::Ghost && fade.is_none();
-        let (mut frame, tint) = appearance(theme, frame, self.style, self.role, fade, enabled);
-        if enabled && plain_ghost {
+        let (mut frame, tint) = appearance(theme, frame, self.style, self.role, None, enabled);
+        if enabled && self.style == ButtonStyle::Ghost {
             frame = frame.hover(|style| style.bg(theme.element_hover));
         }
         let tint = self.refinement.text.color.unwrap_or(tint);
