@@ -791,7 +791,9 @@ impl Element for TextFieldElement {
             }
 
             for (slot, glyph) in &prepaint.glyphs {
-                let Some(data) = glyph.data() else { continue };
+                let (Some(data), Some(key)) = (glyph.data(), glyph.key()) else {
+                    continue;
+                };
                 let (Some(start), Some(end)) = (
                     position_for_offset(&lines, slot.start, line_height),
                     position_for_offset(&lines, slot.end, line_height),
@@ -803,11 +805,10 @@ impl Element for TextFieldElement {
                     origin + start + gpui::point(px(0.), (line_height - side) / 2.),
                     gpui::size(side, side),
                 );
-                let path = SharedString::from(format!("field-glyph-{:p}", data.as_ptr()));
                 window
                     .paint_svg(
                         bounds,
-                        path,
+                        key,
                         Some(data),
                         gpui::TransformationMatrix::unit(),
                         prepaint.glyph_color,

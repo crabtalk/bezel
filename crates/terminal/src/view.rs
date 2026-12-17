@@ -25,7 +25,7 @@ use theme::{Appearance, Theme};
 
 use std::{
     collections::HashMap,
-    sync::Arc,
+    sync::{Arc, LazyLock},
     time::{Duration, Instant},
 };
 
@@ -50,6 +50,19 @@ pub const TERM_LINE_HEIGHT: f32 = 18.0;
 
 /// How thick a beam or underline cursor paints.
 const CURSOR_THICKNESS: Pixels = px(2.0);
+
+/// The grid's font features: ligatures and contextual alternates off. A
+/// terminal is a fixed grid, so the shaper must emit one cell-width advance per
+/// character; a contextual substitution (Geist Mono ligates `--`, `->`, …)
+/// collapses several cells into fewer glyphs, and the row paints short of the
+/// cursor, which stays on the true column.
+static NO_LIGATURES: LazyLock<gpui::FontFeatures> = LazyLock::new(|| {
+    gpui::FontFeatures(Arc::new(vec![
+        ("liga".into(), 0),
+        ("calt".into(), 0),
+        ("dlig".into(), 0),
+    ]))
+});
 
 /// Keyboard input coalescing window before a PTY write flush.
 pub const COALESCE_MS: u64 = 12;
@@ -320,22 +333,8 @@ impl gpui::Element for TerminalElement {
         window: &mut Window,
         cx: &mut App,
     ) -> Self::PrepaintState {
-        let theme = Theme::of(cx).clone();
-        // Ligatures OFF. A terminal is a fixed grid: the shaper must emit one
-        // cell-width advance per character, and a contextual substitution
-        // (Geist Mono ligates `--`, `->`, …) collapses several cells into
-        // fewer glyphs, so the row renders SHORT while the cursor — a quad at
-        // `cell_w * col` — stays on the true column. That is the `codex
-        // --yolo` → `codex--yolo` report: the space is in the grid and went
-        // to the pty (the command runs), only the painted run lost a cell.
-        // The landing page disables the same three features on its ASCII art
-        // for the same reason.
-        let mut mono = font(theme.font_mono.clone());
-        mono.features = gpui::FontFeatures(std::sync::Arc::new(vec![
-            ("liga".into(), 0),
-            ("calt".into(), 0),
-            ("dlig".into(), 0),
-        ]));
+        let mut mono = font(Theme::of(cx).font_mono.clone());
+        mono.features = NO_LIGATURES.clone();
         // Font probe: measure the actual advance of the resolved mono font so
         // cols/rows track real glyph metrics, not a guessed aspect ratio.
         let font_size = px(self.font_size);
@@ -399,6 +398,7 @@ impl gpui::Element for TerminalElement {
             })
             .detach();
         }
+        let theme = Theme::of(cx);
         // Cells to pixels, at the metrics this frame measured — the same
         // arithmetic the cursor quad uses, so an image sits on the grid rather
         // than near it.
@@ -491,7 +491,7 @@ impl gpui::Element for TerminalElement {
             {
                 let paint = match color {
                     CellColor::Background => None,
-                    other => Some(resolve_color(other, &theme)),
+                    other => Some(resolve_color(other, theme)),
                 };
                 match (&run_start, paint) {
                     (None, Some(color)) => run_start = Some((col, color)),
@@ -516,9 +516,9 @@ impl gpui::Element for TerminalElement {
                     point(origin.x + cell_w * col as f32, y),
                     size(cell_w, line_h),
                 );
-                bg_quads.extend(glyph::fills(cell.ch, cell_bounds, ink(cell, &theme)));
+                bg_quads.extend(glyph::fills(cell.ch, cell_bounds, ink(cell, theme)));
             }
-            lines.push(shape_row(row, &theme, &mono, font_size, window));
+            lines.push(shape_row(row, theme, &mono, font_size, window));
         }
 
         // The glyph a solid block covers: the one in the segment its column
@@ -546,9 +546,9 @@ impl gpui::Element for TerminalElement {
                     line: line.clone(),
                     range,
                     color: {
-                        let page = resolve_color(cell.display_colors().1, &theme);
+                        let page = resolve_color(cell.display_colors().1, theme);
                         theme::ink_over(
-                            glyph_color(cell, &theme),
+                            glyph_color(cell, theme),
                             page,
                             page,
                             theme::stack(page, [theme.cursor]),

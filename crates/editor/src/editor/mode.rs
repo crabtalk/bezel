@@ -62,7 +62,7 @@ impl Editor {
         self.document.update(cx, |document, _| {
             document
                 .history
-                .record(false, was, &self.doc, selection, &self.anchors)
+                .record(false, was, self.doc.shared(), selection, &self.anchors)
         });
         self.dismiss_menus();
         self.switch(mode);

@@ -45,7 +45,7 @@ impl Tracked {
     }
 
     pub(crate) fn set(&mut self, doc: Doc) {
-        *self.edit() = doc;
+        self.share(Rc::new(doc));
     }
 
     /// [`Self::set`] to a document held elsewhere, shared until edited.
@@ -71,7 +71,7 @@ impl Tracked {
         }
         self.edit()
             .blocks
-            .push(Block::new(BlockKind::Paragraph(Text::default())));
+            .push(Block::new(BlockKind::Paragraph(Text::default())).into());
         true
     }
 
@@ -386,7 +386,7 @@ impl Document {
             }
         }
         self.history
-            .record(false, self.mode, &old, Selection::at(caret), &anchors);
+            .record(false, self.mode, old, Selection::at(caret), &anchors);
         self.reported = target;
         self.report(None, Change::Edited(deltas.into()), edits, cx);
         cx.notify();

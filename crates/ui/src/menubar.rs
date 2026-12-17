@@ -374,7 +374,7 @@ impl Render for Menubar {
                 let card = down.then(|| self.card(menu, &theme, window, cx));
                 div()
                     .relative()
-                    .id(SharedString::from(format!("menubar-title-{menu}")))
+                    .id(("menubar-title", menu))
                     .on_mouse_down(
                         gpui::MouseButton::Left,
                         cx.listener(move |bar, _, _, _| {

@@ -148,6 +148,15 @@ impl Icon {
             true => filled(glyph),
         })
     }
+
+    /// What `Window::paint_svg` keys a glyph's raster by: its document itself,
+    /// so two glyphs share a raster exactly when they draw the same thing.
+    /// `None` for art, and for a document that is not UTF-8.
+    pub fn key(&self) -> Option<SharedString> {
+        Some(SharedString::new_static(
+            std::str::from_utf8(self.data()?).ok()?,
+        ))
+    }
 }
 
 /// The filled rewrite of one glyph, made once and kept for the process.

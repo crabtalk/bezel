@@ -26,14 +26,18 @@ pub fn menu_step(active: Option<usize>, count: usize, delta: isize) -> Option<us
 /// `None` no match. Case-insensitive; an empty query matches everything at
 /// rank 1 (input order preserved).
 pub fn match_rank(query: &str, label: &str) -> Option<usize> {
-    let query = query.trim().to_lowercase();
+    rank(&query.trim().to_lowercase(), label)
+}
+
+/// [`match_rank`] for a query already trimmed and lowercased.
+fn rank(query: &str, label: &str) -> Option<usize> {
     if query.is_empty() {
         return Some(1);
     }
     let label = label.to_lowercase();
-    if label.starts_with(&query) {
+    if label.starts_with(query) {
         Some(0)
-    } else if label.contains(&query) {
+    } else if label.contains(query) {
         Some(1)
     } else {
         None
@@ -43,10 +47,11 @@ pub fn match_rank(query: &str, label: &str) -> Option<usize> {
 /// Filter + rank labels for a search query: prefix matches first, then
 /// substring matches, stable within each rank. Returns indices into `labels`.
 pub fn filter_indices<S: AsRef<str>>(query: &str, labels: &[S]) -> Vec<usize> {
+    let query = query.trim().to_lowercase();
     let mut ranked: Vec<(usize, usize)> = labels
         .iter()
         .enumerate()
-        .filter_map(|(ix, label)| match_rank(query, label.as_ref()).map(|rank| (rank, ix)))
+        .filter_map(|(ix, label)| rank(&query, label.as_ref()).map(|rank| (rank, ix)))
         .collect();
     ranked.sort_by_key(|&(rank, ix)| (rank, ix));
     ranked.into_iter().map(|(_, ix)| ix).collect()

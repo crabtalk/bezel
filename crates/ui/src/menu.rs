@@ -1038,11 +1038,10 @@ impl<V: 'static> Tree<V> {
                 } else {
                     disabled_row(theme).id(id.clone())
                 };
-                let selector = format!("{}/{label}", self.id);
                 let row = row
                     .role(gpui::Role::MenuItem)
                     .aria_label(label.clone())
-                    .debug_selector(move || selector);
+                    .debug_selector(|| format!("{}/{label}", self.id));
                 let row = row.when_some(hint, |row, hint| {
                     row.with_tooltip(move |window, cx| Tooltip::text(hint.clone(), window, cx))
                 });

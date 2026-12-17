@@ -204,7 +204,7 @@ impl ScrollbarState {
         let press_handle = handle.clone();
         let thumb = div()
             .debug_selector(move || format!("{debug_id}-thumb"))
-            .id(SharedString::from(format!("{id}-thumb")))
+            .id("thumb")
             .absolute()
             .top(range.start)
             .h(range.end - range.start)
@@ -412,7 +412,7 @@ pub fn rail(
         .children((0..count).map(|ix| {
             let handle = handle.clone();
             div()
-                .id(SharedString::from(format!("{id}-{ix}")))
+                .id((id.clone(), ix))
                 .w(px(MARK))
                 .h(px(MARK_THICK))
                 .rounded_full()
@@ -521,7 +521,7 @@ pub(super) fn transient_placed(
         let anim = state.clone();
         thumb
             .with_animation(
-                ElementId::from(format!("{id}-fade-{generation}")),
+                ("fade", generation),
                 Animation::new(TRANSIENT_IDLE),
                 move |el, p| {
                     if anim.hover.get().held() || anim.bar.dragging() {

@@ -50,10 +50,10 @@ impl Render for Page {
             };
             let mut doc = markdown::parse(&source);
             if doc.blocks.is_empty() {
-                doc.blocks
-                    .push(markdown::Block::new(markdown::BlockKind::Paragraph(
-                        markdown::Text::default(),
-                    )));
+                doc.blocks.push(
+                    markdown::Block::new(markdown::BlockKind::Paragraph(markdown::Text::default()))
+                        .into(),
+                );
             }
             markdown::render_with(&doc, editing, window, cx)
         };

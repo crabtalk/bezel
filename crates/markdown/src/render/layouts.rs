@@ -49,6 +49,9 @@ pub(super) struct Frames {
     reveal: Option<Reveal>,
     /// Kept across frames: [`Self::clear`] leaves it.
     placed: Option<Placed>,
+    /// Each block as [`BlockLayouts::hashes`] last hashed it, and its hash.
+    /// Kept across frames: [`Self::clear`] leaves it.
+    hashes: Vec<(SharedBlock, u64)>,
 }
 
 /// Where the column put each of its items, built or not.
@@ -526,6 +529,30 @@ impl BlockLayouts {
             heights.by_index.resize(ix + 1, None);
         }
         heights.by_index[ix] = Some(height);
+    }
+
+    /// A hash of each of `blocks`, hashing again only a block that is not the
+    /// one hashed at its index last time.
+    pub(super) fn hashes(&self, blocks: &[SharedBlock]) -> Vec<u64> {
+        let held = &mut self.0.borrow_mut().hashes;
+        held.truncate(blocks.len());
+        blocks
+            .iter()
+            .enumerate()
+            .map(|(ix, block)| match held.get(ix) {
+                Some((was, hash)) if was.ptr_eq(block) => *hash,
+                _ => {
+                    let mut hasher = DefaultHasher::new();
+                    block.hash(&mut hasher);
+                    let hash = hasher.finish();
+                    match held.get_mut(ix) {
+                        Some(slot) => *slot = (block.clone(), hash),
+                        None => held.push((block.clone(), hash)),
+                    }
+                    hash
+                }
+            })
+            .collect()
     }
 
     /// Drops the heights of blocks no longer in the document once they

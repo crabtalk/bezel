@@ -3,6 +3,7 @@
 
 use editor::{EditKind, History, Mode, Run};
 use markdown::{parse::parse, *};
+use std::rc::Rc;
 
 fn body(block: usize, offset: usize) -> Selection {
     Selection::at(Cursor::new(block, Part::Body, offset))
@@ -32,7 +33,7 @@ fn record(history: &mut History, run: &mut Run, kind: EditKind, doc: &Doc, at: S
     if !joins {
         run.interrupt();
     }
-    history.record(joins, Mode::Blocks, doc, at, &[]);
+    history.record(joins, Mode::Blocks, Rc::new(doc.clone()), at, &[]);
 }
 
 #[test]
@@ -44,12 +45,12 @@ fn a_run_of_typing_undoes_as_one_step() {
     assert_eq!(serialize(&doc), "hello");
 
     let back = history
-        .undo(Mode::Blocks, &doc, at, &[])
+        .undo(Mode::Blocks, Rc::new(doc.clone()), at, &[])
         .expect("one step to take")
         .doc;
     assert_eq!(serialize(&back), "", "the whole word came back at once");
     assert!(
-        history.undo(Mode::Blocks, &back, at, &[]).is_none(),
+        history.undo(Mode::Blocks, back.clone(), at, &[]).is_none(),
         "and it was the only step"
     );
 }
@@ -66,12 +67,12 @@ fn a_motion_between_two_runs_makes_two_steps() {
     assert_eq!(serialize(&doc), "onetwo");
 
     let back = history
-        .undo(Mode::Blocks, &doc, at, &[])
+        .undo(Mode::Blocks, Rc::new(doc.clone()), at, &[])
         .expect("the second run")
         .doc;
     assert_eq!(serialize(&back), "one");
     let back = history
-        .undo(Mode::Blocks, &back, at, &[])
+        .undo(Mode::Blocks, back.clone(), at, &[])
         .expect("the first run")
         .doc;
     assert_eq!(serialize(&back), "");
@@ -89,12 +90,12 @@ fn typing_somewhere_else_starts_a_new_step() {
     assert_eq!(serialize(&doc), "alphaX\n\nbetaY");
 
     let back = history
-        .undo(Mode::Blocks, &doc, at2, &[])
+        .undo(Mode::Blocks, Rc::new(doc.clone()), at2, &[])
         .expect("the second block")
         .doc;
     assert_eq!(serialize(&back), "alphaX\n\nbeta");
     let back = history
-        .undo(Mode::Blocks, &back, at, &[])
+        .undo(Mode::Blocks, back.clone(), at, &[])
         .expect("the first")
         .doc;
     assert_eq!(serialize(&back), "alpha\n\nbeta");
@@ -116,9 +117,17 @@ fn a_structural_edit_never_coalesces() {
         doc.split(0, 1);
         run.landed(EditKind::Structure, body(0, 1));
     }
-    assert!(history.undo(Mode::Blocks, &doc, body(0, 1), &[]).is_some());
+    assert!(
+        history
+            .undo(Mode::Blocks, Rc::new(doc.clone()), body(0, 1), &[])
+            .is_some()
+    );
     // The second step is still there, which a coalesced pair would not leave.
-    assert!(history.undo(Mode::Blocks, &doc, body(0, 1), &[]).is_some());
+    assert!(
+        history
+            .undo(Mode::Blocks, Rc::new(doc.clone()), body(0, 1), &[])
+            .is_some()
+    );
 }
 
 #[test]
@@ -128,11 +137,13 @@ fn redo_replays_what_undo_took() {
     let mut doc = parse("");
     let at = type_out(&mut history, &mut run, &mut doc, body(0, 0), "text");
 
-    let step = history.undo(Mode::Blocks, &doc, at, &[]).unwrap();
+    let step = history
+        .undo(Mode::Blocks, Rc::new(doc.clone()), at, &[])
+        .unwrap();
     let (back, back_at) = (step.doc, step.selection);
     assert_eq!(serialize(&back), "");
     let forward = history
-        .redo(Mode::Blocks, &back, back_at, &[])
+        .redo(Mode::Blocks, back.clone(), back_at, &[])
         .expect("a step to replay")
         .doc;
     assert_eq!(serialize(&forward), "text");
@@ -144,13 +155,17 @@ fn a_fresh_edit_drops_the_redo_stack() {
     let mut run = Run::default();
     let mut doc = parse("");
     let at = type_out(&mut history, &mut run, &mut doc, body(0, 0), "one");
-    let step = history.undo(Mode::Blocks, &doc, at, &[]).unwrap();
+    let step = history
+        .undo(Mode::Blocks, Rc::new(doc.clone()), at, &[])
+        .unwrap();
     let (back, back_at) = (step.doc, step.selection);
 
-    let mut doc = back;
+    let mut doc = Doc::clone(&back);
     type_out(&mut history, &mut run, &mut doc, back_at, "two");
     assert!(
-        history.redo(Mode::Blocks, &doc, back_at, &[]).is_none(),
+        history
+            .redo(Mode::Blocks, Rc::new(doc.clone()), back_at, &[])
+            .is_none(),
         "redo cannot resurrect a branch the document has diverged from"
     );
 }
@@ -166,8 +181,8 @@ fn the_limit_bounds_what_is_kept() {
         at = type_out(&mut history, &mut run, &mut doc, at, word);
     }
     let mut steps = 0;
-    let mut state = doc.clone();
-    while let Some(step) = history.undo(Mode::Blocks, &state, at, &[]) {
+    let mut state = Rc::new(doc.clone());
+    while let Some(step) = history.undo(Mode::Blocks, state.clone(), at, &[]) {
         state = step.doc;
         steps += 1;
     }

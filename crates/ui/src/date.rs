@@ -481,7 +481,7 @@ impl Calendar {
                             day == self.today,
                             day == self.cursor,
                         )
-                        .id(SharedString::from(format!("day-{cell}")))
+                        .id(("day", cell))
                         .on_click(cx.listener(move |calendar, _, _, cx| calendar.choose(day, cx)))
                     }))
             }))

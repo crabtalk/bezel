@@ -334,14 +334,8 @@ pub fn render_source(source: &SourceText, editing: Editing, cx: &mut App) -> Any
     let gutter = Gutter::new(&style, count, &typography, &theme);
 
     let Some(layouts) = layouts else {
-        let (underlay, over, lines) = code_lines(
-            Some(crate::source::LANGUAGES[0]),
-            code,
-            overlay,
-            &typography,
-            &theme,
-            cx,
-        );
+        let (underlay, over, lines) =
+            code_lines(code, source.spans.clone(), overlay, &typography, &theme);
         let lines = lines
             .into_iter()
             .enumerate()

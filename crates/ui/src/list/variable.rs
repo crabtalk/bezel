@@ -1,9 +1,8 @@
 //! Variable-height virtual lists with stable keys and viewport notifications.
 use crate::AppExt as _;
 use gpui::{
-    Animation, AnimationExt, AnyElement, App, ElementId, Empty, FocusHandle, IntoElement,
-    ListAlignment, ListOffset, ListState, MouseButton, Pixels, RenderOnce, SharedString, Window,
-    prelude::*, px,
+    Animation, AnimationExt, AnyElement, App, Empty, FocusHandle, IntoElement, ListAlignment,
+    ListOffset, ListState, MouseButton, Pixels, RenderOnce, Window, prelude::*, px,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -212,7 +211,7 @@ impl RenderOnce for Scrollbar {
             let down_state = self.state.clone();
             let down_grab = self.grab.clone();
             let thumb = gpui::div()
-                .id(SharedString::from(format!("list-{}-thumb", self.id)))
+                .id("thumb")
                 .absolute()
                 .top(range.start)
                 .h(range.end - range.start)
@@ -240,10 +239,7 @@ impl RenderOnce for Scrollbar {
             let anim_grab = self.grab.clone();
             thumb
                 .with_animation(
-                    ElementId::from(SharedString::from(format!(
-                        "list-{}-fade-{generation}",
-                        self.id
-                    ))),
+                    ("fade", generation),
                     Animation::new(crate::scroll::TRANSIENT_IDLE),
                     move |el, progress| {
                         if anim_hover.get().held() || anim_grab.get().is_some() {
@@ -262,7 +258,7 @@ impl RenderOnce for Scrollbar {
         let state = self.state.clone();
         let grab = self.grab.clone();
         let strip = gpui::div()
-            .id(SharedString::from(format!("list-{}-track", self.id)))
+            .id(("list-track", self.id))
             .absolute()
             .right_0()
             .top_0()

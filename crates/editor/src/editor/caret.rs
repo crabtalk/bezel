@@ -246,7 +246,7 @@ impl Editor {
         self.document.update(cx, |document, _| {
             document
                 .history
-                .record(joins, mode, &self.doc, selection, &self.anchors)
+                .record(joins, mode, self.doc.shared(), selection, &self.anchors)
         });
         // A list rather than one: Enter clears a selection *and* splits, and an
         // anchor mapped through only half of that lands in the wrong place.

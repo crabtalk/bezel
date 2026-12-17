@@ -57,7 +57,9 @@ pub use app::{
     preview::Preview,
     typography::Typography,
 };
-pub use doc::{Align, Block, BlockKind, Doc, Form, Mark, MarkSpan, Part, QuoteKind, Quoted, Text};
+pub use doc::{
+    Align, Block, BlockKind, Doc, Form, Mark, MarkSpan, Part, QuoteKind, Quoted, SharedBlock, Text,
+};
 pub use edit::{Shortcut, Splice, shortcut};
 #[cfg(feature = "gpui")]
 pub use fence::{BlockRenderer, Fence, Rewrite, highlight::Highlighter};

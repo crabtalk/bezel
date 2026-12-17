@@ -259,11 +259,14 @@ fn line_end(at: Cursor, doc: &Doc) -> Cursor {
 /// typed into it is markup, and its lines are laid out one per source line.
 fn source_doc(source: &str) -> Doc {
     Doc {
-        blocks: vec![Block::new(BlockKind::Code {
-            language: Some(markdown::source::LANGUAGES[0].to_string()),
-            code: Text::plain(source),
-            height: None,
-        })],
+        blocks: vec![
+            Block::new(BlockKind::Code {
+                language: Some(markdown::source::LANGUAGES[0].to_string()),
+                code: Text::plain(source),
+                height: None,
+            })
+            .into(),
+        ],
     }
 }
 

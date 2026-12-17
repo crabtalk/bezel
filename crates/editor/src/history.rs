@@ -11,6 +11,7 @@
 //! kind and picks up where that one left off. Anything else — a motion, a
 //! structural change, a click — starts a new group.
 
+use std::rc::Rc;
 use ui::history::SnapshotHistory;
 
 use markdown::{Cursor, Doc, Selection};
@@ -37,7 +38,7 @@ pub enum EditKind {
 
 #[derive(Clone)]
 struct Snapshot {
-    doc: Doc,
+    doc: Rc<Doc>,
     /// Which form the document was being edited in, so a step back across a
     /// switch to the source lands in the form it was taken in.
     mode: Mode,
@@ -80,12 +81,12 @@ impl History {
         &mut self,
         joins: bool,
         mode: Mode,
-        doc: &Doc,
+        doc: Rc<Doc>,
         selection: Selection,
         anchors: &[Anchor],
     ) {
         self.snapshots.record((!joins).then(|| Snapshot {
-            doc: doc.clone(),
+            doc,
             mode,
             selection,
             anchors: anchors.to_vec(),
@@ -97,12 +98,12 @@ impl History {
     pub fn undo(
         &mut self,
         mode: Mode,
-        doc: &Doc,
+        doc: Rc<Doc>,
         selection: Selection,
         anchors: &[Anchor],
     ) -> Option<Step> {
         let previous = self.snapshots.undo(|| Snapshot {
-            doc: doc.clone(),
+            doc,
             mode,
             selection,
             anchors: anchors.to_vec(),
@@ -113,12 +114,12 @@ impl History {
     pub fn redo(
         &mut self,
         mode: Mode,
-        doc: &Doc,
+        doc: Rc<Doc>,
         selection: Selection,
         anchors: &[Anchor],
     ) -> Option<Step> {
         let next = self.snapshots.redo(|| Snapshot {
-            doc: doc.clone(),
+            doc,
             mode,
             selection,
             anchors: anchors.to_vec(),
@@ -161,7 +162,7 @@ impl Run {
 
 /// The state a step restores, which is a whole moment rather than a diff.
 pub struct Step {
-    pub doc: Doc,
+    pub doc: Rc<Doc>,
     pub mode: Mode,
     pub selection: Selection,
     pub anchors: Vec<Anchor>,

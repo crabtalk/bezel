@@ -5,26 +5,17 @@ use ui::input::overdraw::Layers;
 
 /// The shaped lines of a fence, the canvas that paints the selection and the
 /// annotations under them, and the one that paints the caret over them.
+///
+/// Highlighting recolors runs only — layout does not move, so `spans` of
+/// `None` paints the same block in one plain run.
 pub(super) fn code_lines(
-    language: Option<&str>,
     code: &str,
+    spans: Option<Highlights>,
     overlay: Overlay,
     typography: &Typography,
     theme: &Theme,
-    cx: &App,
 ) -> (AnyElement, AnyElement, Vec<AnyElement>) {
     let ix = overlay.block;
-    // Highlighting recolors runs only — layout does not move, so a build with
-    // no highlighter installed paints the same block in one plain run.
-    // Markdown is the one language this crate can colour on its own, which is
-    // what a source view is painted with where no highlighter reaches.
-    let spans = crate::fence::highlight::spans(cx, language, code)
-        .or_else(|| {
-            language
-                .filter(|language| crate::source::is_markdown(language))
-                .map(|_| crate::source::spans(code))
-        })
-        .map(Highlights::from);
     // Each source line's own layout, with the slice of the code it covers —
     // the caret and a click both resolve through these. A wrapped line is
     // several rows of one layout, which is the case `range_rects` already
@@ -83,6 +74,14 @@ pub(super) fn code_lines(
 /// A highlighted byte range of a text.
 pub(super) type Span = (Range<usize>, theme::HighlightKind);
 
+/// A fence's spans, kept across frames, and the hash of the language, code and
+/// highlighter generation they were found for.
+#[derive(Default)]
+struct FenceSpans {
+    found_for: Option<u64>,
+    spans: Option<Highlights>,
+}
+
 #[derive(Clone)]
 pub(super) struct Highlights {
     pub spans: Rc<[Span]>,
@@ -103,6 +102,39 @@ impl From<Vec<Span>> for Highlights {
 }
 
 impl Highlights {
+    /// The spans of fence `ix`, holding `code` in `language`: found again only
+    /// when the code, the language or the installed highlighter has changed
+    /// since the last frame that painted it. Markdown is the one language this
+    /// crate colours on its own, where no highlighter does.
+    fn fence(
+        ix: usize,
+        language: Option<&str>,
+        code: &str,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Option<Self> {
+        let mut hasher = DefaultHasher::new();
+        (language, code, crate::fence::highlight::generation(cx)).hash(&mut hasher);
+        let key = hasher.finish();
+        let held = window.use_keyed_state(("md-fence-spans", ix), cx, |_, _| FenceSpans::default());
+        let found = held.read(cx);
+        if found.found_for == Some(key) {
+            return found.spans.clone();
+        }
+        let spans = crate::fence::highlight::spans(cx, language, code)
+            .or_else(|| {
+                language
+                    .filter(|language| crate::source::is_markdown(language))
+                    .map(|_| crate::source::spans(code))
+            })
+            .map(Highlights::from);
+        held.update(cx, |held, _| {
+            held.found_for = Some(key);
+            held.spans = spans.clone();
+        });
+        spans
+    }
+
     fn within(&self, start: usize, end: usize) -> impl Iterator<Item = &Span> {
         let spans = if self.ordered {
             let first = self.spans.partition_point(|(range, _)| range.end <= start);
@@ -303,15 +335,14 @@ pub(super) fn code_block(
     cx: &mut App,
 ) -> AnyElement {
     let ix = overlay.block;
-    let (underlay, over, lines) = code_lines(language, code, overlay, typography, theme, cx);
+    let spans = Highlights::fence(ix, language, code, window, cx);
+    let (underlay, over, lines) = code_lines(code, spans, overlay, typography, theme);
     let wrap = cx.markdown_layout().wrap_code;
     let scroll = (!wrap).then(|| {
         let scroll = window
-            .use_keyed_state(
-                SharedString::from(format!("md-code-scroller-{ix}")),
-                cx,
-                |_, _| gpui::ScrollHandle::new(),
-            )
+            .use_keyed_state(("md-code-scroller", ix), cx, |_, _| {
+                gpui::ScrollHandle::new()
+            })
             .read(cx)
             .clone();
         if let Some(layouts) = overlay.layouts {

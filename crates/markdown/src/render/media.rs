@@ -2,18 +2,58 @@
 
 use super::*;
 use gpui::ClickEvent;
-use std::sync::Arc;
+use std::{collections::HashMap, sync::Arc};
 use ui::context_menu::SecondaryPress as _;
 
 /// How far a press may travel before its release is a drag, not a click on a
 /// picture.
 const DRAG_SLOP: f64 = 2.0;
+/// How many pictures [`Shown`] holds; past it the least recently painted one
+/// is dropped.
+const SHOWN_CAPACITY: usize = 64;
 
-/// The last image each picture on disk or the web decoded to.
+/// The last image each picture on disk or the web decoded to, with the clock
+/// reading it was last painted at.
 #[derive(Default)]
-struct Shown(std::collections::HashMap<gpui::Resource, Arc<gpui::RenderImage>>);
+struct Shown {
+    images: HashMap<gpui::Resource, (Arc<gpui::RenderImage>, u64)>,
+    clock: u64,
+}
 
 impl gpui::Global for Shown {}
+
+impl Shown {
+    /// Records `image` as what `resource` last decoded to.
+    fn show(&mut self, resource: &gpui::Resource, image: &Arc<gpui::RenderImage>) {
+        self.clock += 1;
+        if let Some((shown, painted)) = self.images.get_mut(resource) {
+            *painted = self.clock;
+            if !Arc::ptr_eq(shown, image) {
+                *shown = image.clone();
+            }
+            return;
+        }
+        if self.images.len() >= SHOWN_CAPACITY
+            && let Some(oldest) = self
+                .images
+                .iter()
+                .min_by_key(|(_, (_, painted))| *painted)
+                .map(|(resource, _)| resource.clone())
+        {
+            self.images.remove(&oldest);
+        }
+        self.images
+            .insert(resource.clone(), (image.clone(), self.clock));
+    }
+
+    /// The image `resource` last decoded to, if it is still held.
+    fn last(&mut self, resource: &gpui::Resource) -> Option<Arc<gpui::RenderImage>> {
+        self.clock += 1;
+        let (image, painted) = self.images.get_mut(resource)?;
+        *painted = self.clock;
+        Some(image.clone())
+    }
+}
 
 /// `source` as it should paint this frame: what it loaded to, or while it is
 /// loading again — its cached copy dropped because the file changed — or
@@ -25,13 +65,11 @@ fn steady(source: ImageSource, window: &mut Window, cx: &mut App) -> ImageSource
     };
     match window.use_asset::<gpui::ImgResourceLoader>(resource, cx) {
         Some(Ok(image)) => {
-            cx.default_global::<Shown>()
-                .0
-                .insert(resource.clone(), image.clone());
+            cx.default_global::<Shown>().show(resource, &image);
             ImageSource::Render(image)
         }
-        _ => match cx.default_global::<Shown>().0.get(resource) {
-            Some(image) => ImageSource::Render(image.clone()),
+        _ => match cx.default_global::<Shown>().last(resource) {
+            Some(image) => ImageSource::Render(image),
             None => source,
         },
     }

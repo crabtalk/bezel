@@ -102,11 +102,14 @@ impl ParseState {
             self.starts.push(start);
         }
         let max = self.doc.blocks.last().map_or(0, |b| b.indent + 1);
-        self.doc.blocks.push(Block {
-            kind,
-            indent: indent.min(max),
-            quote,
-        });
+        self.doc.blocks.push(
+            Block {
+                kind,
+                indent: indent.min(max),
+                quote,
+            }
+            .into(),
+        );
     }
 
     /// Emit a pending marker as an empty block so a non-paragraph leaf (a code

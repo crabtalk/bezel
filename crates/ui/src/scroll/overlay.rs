@@ -293,7 +293,7 @@ fn horizontal(
     let press_handle = handle.clone();
     let thumb = div()
         .debug_selector(move || format!("{thumb_debug_id}-thumb"))
-        .id(SharedString::from(format!("{id}-thumb")))
+        .id("thumb")
         .absolute()
         .left(range.start)
         .w(size)
@@ -317,7 +317,7 @@ fn horizontal(
     } else {
         thumb
             .with_animation(
-                SharedString::from(format!("{id}-fade-{}", held.generation)),
+                ("fade", held.generation),
                 Animation::new(scroll::TRANSIENT_IDLE),
                 move |el, p| {
                     if hover.get().held() || state.get().grab.is_some() {

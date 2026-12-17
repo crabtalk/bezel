@@ -285,7 +285,8 @@ impl Editor {
                             width: None,
                         },
                         indent,
-                    ),
+                    )
+                    .into(),
                 );
             }
             this.doc.edit().repair();

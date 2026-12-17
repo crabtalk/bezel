@@ -38,7 +38,7 @@ impl Editor {
             this.doc
                 .edit()
                 .blocks
-                .push(markdown::Block::new(BlockKind::Paragraph(Text::default())));
+                .push(markdown::Block::new(BlockKind::Paragraph(Text::default())).into());
             let ix = this.doc.blocks.len() - 1;
             this.selection = Selection::at(Cursor::new(ix, Part::Body, 0).clamp(&this.doc));
             vec![]
