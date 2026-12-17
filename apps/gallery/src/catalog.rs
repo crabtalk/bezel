@@ -219,7 +219,7 @@ pub const EDITOR: &[Group] = &[
     },
 ];
 
-/// A canvas, charts and a Mermaid playground drawn live, then one page per
+/// A canvas and a Mermaid playground drawn live, then one page per
 /// diagram type `bezel-mermaid` draws, each pointing at the module that parses
 /// and draws it. A `mermaid-` row needs a sample in
 /// [`crate::pages::diagrams::mermaid::SAMPLES`].
@@ -231,11 +231,6 @@ pub const DIAGRAMS: &[Group] = &[
                 "canvas",
                 "Canvas",
                 "apps/gallery/src/pages/diagrams/mindmap.rs",
-            ),
-            section(
-                "charts",
-                "Charts",
-                "apps/gallery/src/pages/diagrams/charts.rs",
             ),
             section(
                 "playground",

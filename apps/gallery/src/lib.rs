@@ -81,9 +81,6 @@ const NAV_OVER_RAIL: bool = !cfg!(target_family = "wasm");
 pub fn init(cx: &mut App) {
     cx.set_highlighter(highlight::spans, highlight::languages());
     cx.set_links::<preview::Links>();
-    cx.set_block_renderer(|fence, window, cx| {
-        blocks::render(fence.language, fence.code, fence.height, window, cx)
-    });
     // The dialect this gallery reads and writes: two marks CommonMark has no
     // spelling for, registered rather than waited on. See the Ribbon page.
     cx.set_marks(

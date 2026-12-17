@@ -501,15 +501,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bezel-blocks"
-version = "0.3.1"
-dependencies = [
- "bezel-chart",
- "bezel-gpui",
- "bezel-theme",
-]
-
-[[package]]
 name = "bezel-browser"
 version = "0.3.1"
 dependencies = [
@@ -555,15 +546,6 @@ dependencies = [
  "serde_json",
  "url",
  "web-time",
-]
-
-[[package]]
-name = "bezel-chart"
-version = "0.3.1"
-dependencies = [
- "bezel-gpui",
- "bezel-theme",
- "serde_json",
 ]
 
 [[package]]
@@ -2817,10 +2799,8 @@ name = "gallery"
 version = "0.3.1"
 dependencies = [
  "bezel-agent",
- "bezel-blocks",
  "bezel-browser",
  "bezel-canvas",
- "bezel-chart",
  "bezel-editor",
  "bezel-gpui",
  "bezel-gpui-platform",
