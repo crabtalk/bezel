@@ -1,9 +1,10 @@
 //! Web: a constellation wires itself — the "connecting" state.
 
 use crate::orbs::engine::{
-    core::{Dot, Frame, Line, frac, hash_d, lerp, make_proj, radius_scale, vnoise, with_fib_dirs},
+    core::{Dot, Frame, Line, frac, hash_d, make_proj, radius_scale, vnoise, with_fib_dirs},
     profiles::{MAX_NODE_N, MAX_SIGNALS, ModeOpts, count_usize},
 };
+use motion::lerp;
 use std::cell::RefCell;
 
 thread_local! {

@@ -234,14 +234,9 @@ impl Render for TextField {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The only place the blink starts: `caret_moved` drops the task, so the
         // next render brings it back in phase, solid beat first.
-        if self.focus_handle.is_focused(_window) && cx.caret_blink() {
-            if self.blink.is_none() {
-                self.start_blink(cx);
-            }
-        } else {
-            self.blink = None;
-            self.caret_on = true;
-        }
+        let focused = self.focus_handle.is_focused(_window);
+        self.blink
+            .run(focused, |field: &mut Self| &mut field.blink, cx);
         let theme = Theme::of(cx);
         let mut key_context = gpui::KeyContext::default();
         key_context.add(KEY_CONTEXT);
@@ -715,7 +710,7 @@ impl Element for TextFieldElement {
         cx: &mut App,
     ) {
         let focus_handle = self.field.read(cx).focus_handle.clone();
-        let caret_on = self.field.read(cx).caret_on;
+        let caret_on = self.field.read(cx).blink.on;
         window.handle_input(
             &focus_handle,
             ElementInputHandler::new(bounds, self.field.clone()),

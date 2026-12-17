@@ -105,26 +105,16 @@ impl SourceText {
             .map(|highlights| highlights.spans.as_ref())
     }
 
-    /// Make the text `code`. The change is taken to be the one run of bytes
-    /// between the longest prefix and suffix the two texts share. `None` when
-    /// the text is unchanged.
+    /// Make the text `code`. The change is taken to be the one run of
+    /// characters between the longest prefix and suffix the two texts share.
+    /// `None` when the text is unchanged.
     pub fn edit(&mut self, code: &str, cx: &App) -> Option<SpanJob> {
-        let old = self.code.as_bytes();
-        let new = code.as_bytes();
-        let prefix = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-        if prefix == old.len() && prefix == new.len() {
+        let edit = ui::input::Edit::between(&self.code, code);
+        if edit.is_empty() {
             return None;
         }
-        let room = old.len().min(new.len()) - prefix;
-        let suffix = old
-            .iter()
-            .rev()
-            .zip(new.iter().rev())
-            .take(room)
-            .take_while(|(a, b)| a == b)
-            .count();
-        let old_end = old.len() - suffix;
-        let delta = (new.len() - suffix) as isize - old_end as isize;
+        let (prefix, old_end) = (edit.start, edit.old_end);
+        let delta = edit.new_end as isize - old_end as isize;
         let shift = |at: usize| at.wrapping_add_signed(delta);
 
         let first = self.line_of(prefix);

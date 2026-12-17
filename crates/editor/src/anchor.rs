@@ -120,16 +120,8 @@ impl Delta {
     /// whole, leaving positions inside it at the end of what replaced it.
     pub(crate) fn between(old: &Doc, new: &Doc) -> Vec<Self> {
         let (was, now) = (&old.blocks, &new.blocks);
-        let p = was.iter().zip(now).take_while(|(a, b)| a == b).count();
-        let room = was.len().min(now.len()) - p;
-        let q = was
-            .iter()
-            .rev()
-            .zip(now.iter().rev())
-            .take(room)
-            .take_while(|(a, b)| a == b)
-            .count();
-        let (gone, came) = (p..was.len() - q, p..now.len() - q);
+        let (gone, came) = old.replaced_run(new);
+        let p = gone.start;
         if gone.is_empty() {
             return match came.is_empty() {
                 true => Vec::new(),
@@ -146,7 +138,7 @@ impl Delta {
                         let (before, after) =
                             (&was[ix].text_at(part)?.text, &now[ix].text_at(part)?.text);
                         let edit = ui::input::Edit::between(before, after);
-                        (edit.start != edit.old_end || edit.start != edit.new_end).then(|| {
+                        (!edit.is_empty()).then(|| {
                             Self::Spliced(Splice {
                                 removed: Selection::new(
                                     Cursor::new(ix, part, edit.start),

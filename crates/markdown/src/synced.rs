@@ -72,19 +72,12 @@ impl Synced {
         }
         let (old, new) = (&self.doc.blocks, &doc.blocks);
         let (n_old, n_new) = (old.len(), new.len());
-        let p = old.iter().zip(new).take_while(|(a, b)| a == b).count();
-        if p == n_old && p == n_new {
+        let (gone, came) = self.doc.replaced_run(&doc);
+        if gone.is_empty() && came.is_empty() {
             self.doc = doc;
             return;
         }
-        let room = n_old.min(n_new) - p;
-        let q = old
-            .iter()
-            .rev()
-            .zip(new.iter().rev())
-            .take(room)
-            .take_while(|(a, b)| a == b)
-            .count();
+        let (p, q) = (gone.start, n_old - gone.end);
         let changed = new[p..n_new - q].iter().cloned().map(|mut block| {
             block.normalize_text();
             block

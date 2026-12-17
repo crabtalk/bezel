@@ -82,6 +82,23 @@ impl fmt::Debug for SharedBlock {
 }
 
 impl Doc {
+    /// The run of `self`'s blocks that `new` replaces, and the run of `new`'s
+    /// that replaces it: what lies between the longest runs of blocks the two
+    /// share at either end. Both are empty when the documents are equal.
+    pub fn replaced_run(&self, new: &Doc) -> (Range<usize>, Range<usize>) {
+        let (was, now) = (&self.blocks, &new.blocks);
+        let p = was.iter().zip(now).take_while(|(a, b)| a == b).count();
+        let room = was.len().min(now.len()) - p;
+        let q = was
+            .iter()
+            .rev()
+            .zip(now.iter().rev())
+            .take(room)
+            .take_while(|(a, b)| a == b)
+            .count();
+        (p..was.len() - q, p..now.len() - q)
+    }
+
     /// Make each run of ordered items consecutive.
     ///
     /// Markdown honours only the *first* number in a list — `1.` followed by `9.`

@@ -20,5 +20,6 @@ workspace = true
 
 [dependencies]
 gpui.workspace = true
+motion.workspace = true
 theme.workspace = true
 web-time.workspace = true

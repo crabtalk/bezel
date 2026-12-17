@@ -190,10 +190,6 @@ const PLACEHOLDER: &str = "Type / for commands";
 /// spaces, which is what markdown's own nesting is written in.
 const INDENT: &str = "  ";
 
-/// Half the caret's blink period — `ui::TextField`'s, which is the 500ms on,
-/// 500ms off macOS itself uses.
-const BLINK: Duration = Duration::from_millis(500);
-
 /// The handle's box. Wide enough to be hit without crowding the margin; how
 /// far left of the text it sits is [`Layout::text_inset`](crate::Layout).
 const HANDLE_SIZE: f32 = 18.0;
@@ -363,10 +359,7 @@ pub struct Editor {
     /// caret. Only paint knows this, so the renderer fills it.
     layouts: BlockLayouts,
     run: Run,
-    /// Which half of the blink the caret is in. Flipped by [`Self::start_blink`].
-    caret_on: bool,
-    /// The blink, alive only while the document holds focus.
-    blink: Option<Task<()>>,
+    blink: ui::input::Blink,
     anchors: Vec<Anchor>,
     /// Ranges washed for one frame's worth of the app's say — find hits. Not
     /// mapped through edits and not in the history: the app sets them again.
@@ -503,8 +496,7 @@ impl Editor {
             marked: None,
             layouts: BlockLayouts::default(),
             run: Run::default(),
-            caret_on: true,
-            blink: None,
+            blink: Default::default(),
             washes: Vec::new(),
             stored: Vec::new(),
             slash: None,

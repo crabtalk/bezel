@@ -74,7 +74,7 @@ pub const MIN_THUMB: Pixels = px(25.0);
 const INSET: f32 = 4.0;
 const BAR_INSET: Pixels = px(INSET);
 /// Width of the strip the thumb sits in.
-const TRACK: f32 = 10.0;
+pub(crate) const TRACK: f32 = 10.0;
 /// Gap between the thumb and the pane's edge across its axis, unless the
 /// caller sets one.
 const MARGIN: f32 = 2.0;

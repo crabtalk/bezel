@@ -133,7 +133,7 @@ impl SourceEdit {
     /// they share at either end. `None` when they are equal.
     pub fn between(before: &str, after: &str) -> Option<Self> {
         let edit = ui::input::Edit::between(before, after);
-        (edit.start != edit.old_end || edit.start != edit.new_end).then(|| Self {
+        (!edit.is_empty()).then(|| Self {
             range: edit.start..edit.old_end,
             text: after[edit.start..edit.new_end].to_owned(),
         })

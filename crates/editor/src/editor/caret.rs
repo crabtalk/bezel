@@ -79,25 +79,8 @@ impl Editor {
     /// A new caret position restarts its blink and ends any vertical run.
     /// Vertical motion records its next goal after moving the caret.
     pub(super) fn caret_moved(&mut self) {
-        self.blink = None;
+        self.blink.restart();
         self.goal = None;
-    }
-
-    /// Blink the caret for as long as the document holds focus.
-    pub(super) fn start_blink(&mut self, cx: &mut Context<Self>) {
-        self.caret_on = true;
-        self.blink = Some(cx.spawn(async move |editor, cx| {
-            loop {
-                cx.background_executor().timer(BLINK).await;
-                let flipped = editor.update(cx, |editor, cx| {
-                    editor.caret_on = !editor.caret_on;
-                    cx.notify();
-                });
-                if flipped.is_err() {
-                    break;
-                }
-            }
-        }));
     }
 
     /// Where typing would land — the moving end of the selection.

@@ -136,6 +136,11 @@ impl Edit {
         }
     }
 
+    /// Whether the edit leaves the text as it was.
+    pub fn is_empty(self) -> bool {
+        self.start == self.old_end && self.start == self.new_end
+    }
+
     /// Where `range` of the text before lands in the text after. A range
     /// wholly before the edit stays, one wholly after moves by the length the
     /// edit added or took, one the edit falls inside grows or shrinks with it,
@@ -163,14 +168,70 @@ impl Edit {
 /// Half the caret's blink period — the 500ms on, 500ms off macOS itself uses.
 const BLINK: Duration = Duration::from_millis(500);
 
+/// A caret's blink: which half of the beat it is in, and the task flipping it.
+pub struct Blink {
+    /// Whether the caret is on its lit half.
+    pub on: bool,
+    task: Option<Task<()>>,
+}
+
+impl Default for Blink {
+    fn default() -> Self {
+        Self {
+            on: true,
+            task: None,
+        }
+    }
+}
+
+impl Blink {
+    /// Drop the running blink, so the next [`Self::run`] starts a fresh one
+    /// on its lit half.
+    pub fn restart(&mut self) {
+        self.task = None;
+    }
+
+    /// Blink while `focused` and carets blink ([`crate::AppExt::caret_blink`]),
+    /// and hold the caret lit otherwise. Called on every render of the view
+    /// holding it; `of` reaches this blink inside that view.
+    pub fn run<T: 'static>(
+        &mut self,
+        focused: bool,
+        of: fn(&mut T) -> &mut Blink,
+        cx: &mut Context<T>,
+    ) {
+        if !focused || !caret_blink(cx) {
+            self.task = None;
+            self.on = true;
+            return;
+        }
+        if self.task.is_some() {
+            return;
+        }
+        self.on = true;
+        self.task = Some(cx.spawn(async move |view, cx| {
+            loop {
+                cx.background_executor().timer(BLINK).await;
+                let flipped = view.update(cx, |view, cx| {
+                    let blink = of(view);
+                    blink.on = !blink.on;
+                    cx.notify();
+                });
+                if flipped.is_err() {
+                    break;
+                }
+            }
+        }));
+    }
+}
+
 /// Whether carets blink. Absent means they do — a global nobody installed is
 /// the default, not the opposite of it.
 struct CaretBlink(bool);
 
 impl Global for CaretBlink {}
 
-/// Whether a caret blinks or is held solid. Read where a blink would start:
-/// [`TextField`] here, and the editor's own caret.
+/// Whether a caret blinks or is held solid. Read by [`Blink::run`].
 pub(crate) fn caret_blink(cx: &App) -> bool {
     cx.try_global::<CaretBlink>().is_none_or(|blink| blink.0)
 }
@@ -436,10 +497,7 @@ pub struct TextField {
     /// so the whole line box follows [`theme::AppExt::set_base_text_size`].
     metrics: Metrics,
     mono: bool,
-    /// Which half of the blink the caret is in. Flipped by [`Self::start_blink`].
-    caret_on: bool,
-    /// The blink, alive only while the field holds focus.
-    blink: Option<Task<()>>,
+    blink: Blink,
     /// Set by anything that moves the caret, cleared once a frame has scrolled
     /// it back into view.
     ///
@@ -494,8 +552,7 @@ impl TextField {
             key_context: None,
             metrics: TextStyle::Body.into(),
             mono: false,
-            caret_on: true,
-            blink: None,
+            blink: Blink::default(),
             follow_caret: false,
             last_caret_shape: CaretShape::Bar,
             spans: Vec::new(),
@@ -796,24 +853,7 @@ impl TextField {
     /// through your own typing, which reads as a dropped keystroke.
     fn caret_moved(&mut self) {
         self.follow_caret = true;
-        self.blink = None;
-    }
-
-    /// Blink the caret for as long as the field holds focus.
-    fn start_blink(&mut self, cx: &mut Context<Self>) {
-        self.caret_on = true;
-        self.blink = Some(cx.spawn(async move |field, cx| {
-            loop {
-                cx.background_executor().timer(BLINK).await;
-                let flipped = field.update(cx, |field, cx| {
-                    field.caret_on = !field.caret_on;
-                    cx.notify();
-                });
-                if flipped.is_err() {
-                    break;
-                }
-            }
-        }));
+        self.blink.restart();
     }
 
     /// Where the caret is, as a byte offset into [`Self::content`].
