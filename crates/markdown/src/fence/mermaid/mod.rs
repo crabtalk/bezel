@@ -152,6 +152,9 @@ struct Fence {
     key: Option<u64>,
     drawing: Option<Drawing>,
     last: Option<Shown>,
+    /// The note of the last source that did not draw, cleared by one that
+    /// does: shown while the next one is parsed.
+    failed: Option<SharedString>,
 }
 
 #[derive(Clone)]
@@ -360,7 +363,16 @@ pub(crate) fn render(
     let (key, drawing) = drawn(code, size, &theme, &fence, cx);
     let shown = match drawing {
         Some(drawing) => {
-            let diagram = drawing?;
+            let diagram = match drawing {
+                Ok(diagram) => diagram,
+                Err(note) => {
+                    fence.update(cx, |fence, _| fence.failed = Some(note.clone()));
+                    return Err(note);
+                }
+            };
+            if fence.read(cx).failed.is_some() {
+                fence.update(cx, |fence, _| fence.failed = None);
+            }
             if let Some(last) = fence.read(cx).last.as_ref().filter(|last| last.key == key) {
                 last.clone()
             } else {
@@ -375,9 +387,10 @@ pub(crate) fn render(
                 shown
             }
         }
-        None => match fence.read(cx).last.clone() {
-            Some(shown) => shown,
-            None => {
+        None => match (fence.read(cx).failed.clone(), fence.read(cx).last.clone()) {
+            (Some(note), _) => return Err(note),
+            (None, Some(shown)) => shown,
+            (None, None) => {
                 return Ok(fence_panel(&theme)
                     .when_some(height, |el, height| el.h(px(height as f32)))
                     .child(

@@ -383,7 +383,7 @@ pub(super) fn code_block(
                 ),
         )
         .child(body)
-        .children(note.map(|note| fence_note(note, theme)))
+        .children(note.map(|note| fence_note(note, ix, window, cx)))
         .children(
             (overlay.copy == CopyButton::Shown).then(|| copy_button(code, ix, theme, window, cx)),
         )
