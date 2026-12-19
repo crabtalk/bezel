@@ -70,6 +70,9 @@ pub(crate) enum Report {
     /// The page asked for a window of its own, for this URL.
     Opened(String),
     Console(ConsoleMessage),
+    /// The page asked for this URL on one of its host's schemes.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    Requested(String, platform::Responder),
     Evaluated {
         id: u64,
         answer: Result<String, String>,
@@ -137,6 +140,9 @@ pub(crate) struct Page {
     #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub(crate) store: RefCell<DataStore>,
     pub(crate) read_access: RefCell<Option<std::path::PathBuf>>,
+    /// The schemes the page's host answers; read when it is built.
+    #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
+    pub(crate) schemes: RefCell<Vec<String>>,
     #[cfg_attr(not(any(target_os = "macos", target_os = "windows")), allow(dead_code))]
     pub(crate) console: Cell<bool>,
     #[cfg(feature = "inspector")]
@@ -185,6 +191,7 @@ impl Page {
             user_agent: RefCell::new(None),
             store: RefCell::new(DataStore::default()),
             read_access: RefCell::new(None),
+            schemes: RefCell::new(Vec::new()),
             console: Cell::new(false),
             #[cfg(feature = "inspector")]
             inspector: Cell::new(false),
@@ -413,6 +420,22 @@ impl Page {
             } else {
                 builder
             };
+            let builder = self
+                .schemes
+                .borrow()
+                .iter()
+                .fold(builder, |builder, scheme| {
+                    let requests = self.reports.clone();
+                    builder.with_asynchronous_custom_protocol(
+                        scheme.clone(),
+                        move |_, request, responder| {
+                            let _ = requests.try_send(Report::Requested(
+                                request.uri().to_string(),
+                                platform::Responder(responder),
+                            ));
+                        },
+                    )
+                });
             #[cfg(feature = "inspector")]
             let builder = builder.with_devtools(self.inspector.get());
             let builder = platform::store(builder, store.identifier);

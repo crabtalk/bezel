@@ -1,5 +1,5 @@
 use crate::{
-    DataStore, LoadState, Viewport,
+    DataStore, LoadState, Response, Viewport,
     host::Surface as _,
     page::{Edit, Page, Present, Report, script},
 };
@@ -15,8 +15,10 @@ use std::{
 use webview2_com::{
     self as callbacks, CoTaskMemPWSTR,
     Microsoft::Web::WebView2::Win32::{
-        self as webview, ICoreWebView2, ICoreWebView2CompositionController,
-        ICoreWebView2Controller, ICoreWebView2Environment10, ICoreWebView2Settings2,
+        self as webview, ICoreWebView2, ICoreWebView2_22, ICoreWebView2CompositionController,
+        ICoreWebView2Controller, ICoreWebView2Deferral, ICoreWebView2Environment,
+        ICoreWebView2Environment10, ICoreWebView2Settings2,
+        ICoreWebView2WebResourceRequestedEventArgs,
     },
 };
 use windows::{
@@ -26,9 +28,9 @@ use windows::{
     Win32::{
         Foundation::{self, HWND, RECT},
         System::WinRT::{self as winrt, DispatcherQueueOptions},
-        UI::Input::KeyboardAndMouse,
+        UI::{Input::KeyboardAndMouse, Shell},
     },
-    core::{BOOL, Error as WindowsError, Interface as _, PCWSTR, PWSTR},
+    core::{BOOL, Error as WindowsError, HSTRING, Interface as _, PCWSTR, PWSTR},
 };
 use windows_numerics::{Vector2, Vector3};
 
@@ -71,6 +73,83 @@ impl Drop for Hosted {
         }
         if let Err(error) = unsafe { self.controller.Close() } {
             tracing::debug!(%error, "close WebView2 controller");
+        }
+    }
+}
+
+/// The schemes a page's host answers. WebView2 hands a host the requests for
+/// `http` URLs alone: a page's `scheme://rest` is loaded as
+/// `http://scheme.rest`.
+#[derive(Clone)]
+struct Schemes(Rc<[String]>);
+
+impl Schemes {
+    fn of(page: &Page) -> Self {
+        Self(page.schemes.borrow().as_slice().into())
+    }
+
+    /// `url` as the engine loads it.
+    fn engine_url(&self, url: &str) -> String {
+        self.0
+            .iter()
+            .find_map(|scheme| {
+                let rest = url.strip_prefix(scheme.as_str())?.strip_prefix("://")?;
+                Some(format!("http://{scheme}.{rest}"))
+            })
+            .unwrap_or_else(|| url.to_owned())
+    }
+
+    /// `url` as the engine reports it, as the page's host named it.
+    fn host_url(&self, url: &str) -> String {
+        self.0
+            .iter()
+            .find_map(|scheme| {
+                let rest = url
+                    .strip_prefix("http://")?
+                    .strip_prefix(scheme.as_str())?
+                    .strip_prefix('.')?;
+                Some(format!("{scheme}://{rest}"))
+            })
+            .unwrap_or_else(|| url.to_owned())
+    }
+}
+
+/// Answers one of the page's requests on its host's schemes.
+pub(crate) struct Responder {
+    environment: ICoreWebView2Environment,
+    args: ICoreWebView2WebResourceRequestedEventArgs,
+    deferral: ICoreWebView2Deferral,
+}
+
+// SAFETY: WebView2 raises `WebResourceRequested` on the window's thread, and
+// the report carrying the responder is received and answered on gpui's
+// foreground thread, which is that thread.
+unsafe impl Send for Responder {}
+
+impl Responder {
+    pub(crate) fn respond(self, response: Response) {
+        let headers = response
+            .content_type
+            .map(|content_type| format!("Content-Type: {content_type}"))
+            .unwrap_or_default();
+        let answered = unsafe {
+            let body = (!response.body.is_empty())
+                .then(|| Shell::SHCreateMemStream(Some(&response.body)))
+                .flatten();
+            self.environment
+                .CreateWebResourceResponse(
+                    body.as_ref(),
+                    i32::from(response.status),
+                    &HSTRING::new(),
+                    &HSTRING::from(headers),
+                )
+                .and_then(|answer| self.args.SetResponse(&answer))
+        };
+        if let Err(error) = answered {
+            tracing::warn!(%error, "webview: scheme response");
+        }
+        if let Err(error) = unsafe { self.deferral.Complete() } {
+            tracing::warn!(%error, "webview: complete scheme response");
         }
     }
 }
@@ -280,6 +359,7 @@ impl Hosted {
             parent,
         };
         hosted.attach(page)?;
+        hosted.answer(page, &environment)?;
         let script = if page.console.get() {
             format!("{}\n{}", script::MOVED, script::CONSOLE)
         } else {
@@ -299,7 +379,8 @@ impl Hosted {
                 .AddScriptToExecuteOnDocumentCreated(PCWSTR(script.as_ptr()), &handler)?;
         }
         result.recv().await??;
-        let url: Vec<u16> = page.url.borrow().encode_utf16().chain(Some(0)).collect();
+        let url = Schemes::of(page).engine_url(&page.url.borrow());
+        let url: Vec<u16> = url.encode_utf16().chain(Some(0)).collect();
         unsafe {
             hosted.web.Navigate(PCWSTR(url.as_ptr()))?;
         }
@@ -342,27 +423,28 @@ impl Hosted {
                 &mut token,
             )?;
             let reports = page.platform.events();
+            let schemes = Schemes::of(page);
             self.web.add_NavigationStarting(
                 &callbacks::NavigationStartingEventHandler::create(Box::new(move |_, args| {
                     if let Some(args) = args {
                         let mut uri = PWSTR::null();
                         args.Uri(&mut uri)?;
-                        let uri = CoTaskMemPWSTR::from(uri);
-                        let _ = reports.try_send(Report::Load(LoadState::Started, uri.to_string()));
+                        let uri = schemes.host_url(&CoTaskMemPWSTR::from(uri).to_string());
+                        let _ = reports.try_send(Report::Load(LoadState::Started, uri));
                     }
                     Ok(())
                 })),
                 &mut token,
             )?;
             let reports = page.platform.events();
+            let schemes = Schemes::of(page);
             self.web.add_NavigationCompleted(
                 &callbacks::NavigationCompletedEventHandler::create(Box::new(move |web, args| {
                     if let Some(web) = web {
                         let mut uri = PWSTR::null();
                         web.Source(&mut uri)?;
-                        let uri = CoTaskMemPWSTR::from(uri);
-                        let _ =
-                            reports.try_send(Report::Load(LoadState::Finished, uri.to_string()));
+                        let uri = schemes.host_url(&CoTaskMemPWSTR::from(uri).to_string());
+                        let _ = reports.try_send(Report::Load(LoadState::Finished, uri));
                     }
                     if let Some(args) = args {
                         let mut success = BOOL::default();
@@ -444,6 +526,54 @@ impl Hosted {
                     let _ = reports.try_send(Report::Failed(
                         "WebView2 process stopped. Reload to restart.".into(),
                     ));
+                    Ok(())
+                })),
+                &mut token,
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Hands the page's requests on its host's schemes to the host.
+    fn answer(&self, page: &Page, environment: &ICoreWebView2Environment) -> Result<()> {
+        let schemes = Schemes::of(page);
+        if schemes.0.is_empty() {
+            return Ok(());
+        }
+        for scheme in schemes.0.iter() {
+            let filter = HSTRING::from(format!("http://{scheme}.*"));
+            unsafe {
+                match self.web.cast::<ICoreWebView2_22>() {
+                    Ok(web) => web.AddWebResourceRequestedFilterWithRequestSourceKinds(
+                        &filter,
+                        webview::COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                        webview::COREWEBVIEW2_WEB_RESOURCE_REQUEST_SOURCE_KINDS_ALL,
+                    )?,
+                    Err(_) => self.web.AddWebResourceRequestedFilter(
+                        &filter,
+                        webview::COREWEBVIEW2_WEB_RESOURCE_CONTEXT_ALL,
+                    )?,
+                }
+            }
+        }
+        let reports = page.platform.events();
+        let environment = environment.clone();
+        let mut token = 0;
+        unsafe {
+            self.web.add_WebResourceRequested(
+                &callbacks::WebResourceRequestedEventHandler::create(Box::new(move |_, args| {
+                    let Some(args) = args else {
+                        return Ok(());
+                    };
+                    let mut uri = PWSTR::null();
+                    args.Request()?.Uri(&mut uri)?;
+                    let uri = schemes.host_url(&CoTaskMemPWSTR::from(uri).to_string());
+                    let responder = Responder {
+                        environment: environment.clone(),
+                        deferral: args.GetDeferral()?,
+                        args,
+                    };
+                    let _ = reports.try_send(Report::Requested(uri, responder));
                     Ok(())
                 })),
                 &mut token,
@@ -679,6 +809,7 @@ impl Page {
             return;
         }
         if let Some(hosted) = self.platform.hosted.borrow().as_ref() {
+            let url = Schemes::of(self).engine_url(&url);
             let url: Vec<_> = url.encode_utf16().chain(Some(0)).collect();
             if let Err(error) = unsafe { hosted.web.Navigate(PCWSTR(url.as_ptr())) } {
                 self.platform.fail(error);
@@ -755,7 +886,7 @@ impl Page {
         unsafe {
             hosted.web.Source(&mut uri).ok()?;
         }
-        Some(CoTaskMemPWSTR::from(uri).to_string())
+        Some(Schemes::of(self).host_url(&CoTaskMemPWSTR::from(uri).to_string()))
     }
     pub(crate) fn eval(&self, script: &str, done: impl Fn(String) + Send + 'static) -> bool {
         let hosted = self.platform.hosted.borrow();

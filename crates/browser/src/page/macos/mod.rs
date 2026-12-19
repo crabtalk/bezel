@@ -1,4 +1,7 @@
-use crate::page::{Edit, Report};
+use crate::{
+    Response,
+    page::{Edit, Report},
+};
 use gpui::{AnyWindowHandle, App, NativeView, RenderImage, Window};
 use objc2::rc::Retained;
 use std::{
@@ -13,11 +16,30 @@ mod scaler;
 
 pub(super) const BINDS_EDITS: bool = true;
 
+/// Answers one of the page's requests on its host's schemes.
+pub(crate) struct Responder(pub(crate) wry::RequestAsyncResponder);
+
 pub(crate) struct State {
     magnify: OnceCell<Option<magnify::Monitor>>,
     scaler: OnceCell<Retained<scaler::Scaler>>,
     /// The page's view in the window that shows it.
     native: RefCell<Option<(AnyWindowHandle, NativeView)>>,
+}
+
+impl Responder {
+    pub(crate) fn respond(self, response: Response) {
+        let mut built = wry::http::Response::builder().status(response.status);
+        if let Some(content_type) = response.content_type {
+            built = built.header(wry::http::header::CONTENT_TYPE, content_type);
+        }
+        let answer = built.body(response.body).unwrap_or_else(|error| {
+            tracing::warn!(%error, "webview: scheme response");
+            let mut failed = wry::http::Response::new(Vec::new());
+            *failed.status_mut() = wry::http::StatusCode::INTERNAL_SERVER_ERROR;
+            failed
+        });
+        self.0.respond(answer);
+    }
 }
 
 impl State {
