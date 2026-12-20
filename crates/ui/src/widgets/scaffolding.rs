@@ -22,14 +22,17 @@ pub const OPTION_CARD_HEIGHT: f32 = 148.0;
 /// bounding box and not to its corner radius — a preview that paints its own
 /// background will square off the corners and cover the frame's border with it.
 pub const OPTION_CARD_RADIUS: f32 = 10.0;
-/// A card row's horizontal padding — `../desktop`'s `Row`: `px-4`.
-const ROW_INSET: f32 = 16.0;
-/// The leading symbol's size.
-const ROW_ICON: f32 = 16.0;
+/// A card row's horizontal padding. Measured 2026-12-21 on macOS 26.6 off a
+/// SwiftUI `.grouped` `Form`: the row's content starts 10pt in from its card.
+const ROW_INSET: f32 = 10.0;
+/// The leading symbol's size: an SF Symbol beside 13pt body text in a
+/// SwiftUI `Label` stands ~14pt tall (macOS 26.6, 2026-12-21).
+const ROW_ICON: f32 = 14.0;
 /// Between a row's leading symbol and its text.
 const ROW_GAP: f32 = Theme::SPACE;
-/// A card row's vertical padding. Measured 2026-09-01 off the macOS General
-/// pane: a ~40pt row over `TextStyle::Body`'s 21pt line box.
+/// A card row's vertical padding: a 36pt row over `TextStyle::Body`'s 16pt
+/// line, as a SwiftUI `.grouped` `Form` lays out a text row (macOS 26.6,
+/// 2026-12-21).
 const ROW_PAD_Y: f32 = 10.0;
 /// Clear space between the frame and the selection ring.
 const RING_GAP: f32 = 2.0;
