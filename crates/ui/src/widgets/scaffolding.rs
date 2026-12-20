@@ -34,6 +34,12 @@ const ROW_GAP: f32 = Theme::SPACE;
 /// line, as a SwiftUI `.grouped` `Form` lays out a text row (macOS 26.6,
 /// 2026-12-21).
 const ROW_PAD_Y: f32 = 10.0;
+/// Above a grouped form's section header, over the gap between sections, and
+/// below it, to its card. Measured 2026-12-21 on macOS 26.6 off a SwiftUI
+/// `.grouped` `Form`: sections sit 10pt apart, and a header's line 30pt under
+/// the card above and 10pt over its own.
+const HEADER_LEAD: f32 = 20.0;
+const HEADER_GAP: f32 = 10.0;
 /// Clear space between the frame and the selection ring.
 const RING_GAP: f32 = 2.0;
 /// Thickness of the selection ring.
@@ -171,6 +177,14 @@ pub trait Scaffolding: ThemeExt {
                     })
                     .child(label.into()),
             )
+    }
+
+    /// A grouped form's section header, over its [`Self::group_box`]. `first`
+    /// drops the room above it, for a section that opens the form.
+    fn section_header(&self, title: impl Into<SharedString>, first: bool) -> Div {
+        self.field_label(title)
+            .when(!first, |el| el.pt(px(HEADER_LEAD)))
+            .pb(px(HEADER_GAP))
     }
 
     /// Section card: a rounded plate at [`Theme::card_glass_bg`], its own tone

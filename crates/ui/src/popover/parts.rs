@@ -2,6 +2,13 @@
 
 use super::*;
 
+/// A dialog's edge to its content, and above and below its buttons. Measured
+/// 2026-12-21 on macOS 26.6 off a SwiftUI `.sheet`: 20pt.
+const DIALOG_PAD: f32 = 20.0;
+/// Between a dialog's title and its body: an `NSAlert`'s message to its
+/// informative text, 10pt (macOS 26.6, 2026-12-21).
+const DIALOG_TITLE_GAP: f32 = 10.0;
+
 /// One menu row (the reference `menuItem`): `gap-2.5 rounded-lg px-2 py-1.5`,
 /// active = `bg-white/10 text-foreground`. The caller adds the id/click
 /// listener.
@@ -210,7 +217,7 @@ pub fn search_line(theme: &Theme, input: AnyElement) -> gpui::Div {
 pub fn dialog_card(theme: &Theme) -> gpui::Div {
     div()
         .w(px(360.0))
-        .p(px(20.0))
+        .p(px(DIALOG_PAD))
         .rounded(px(DIALOG_RADIUS))
         .bg(theme.surface_dialog)
         .border_1()
@@ -222,9 +229,11 @@ pub fn dialog_card(theme: &Theme) -> gpui::Div {
 }
 
 /// A [`dialog_card`] in three parts: `title`, `body` and `footer`, the
-/// buttons. Inside a [`modal`] shorter than the card, the title and the footer
-/// keep their height and the body takes what is left and scrolls. `id` names
-/// the body's scroll.
+/// buttons, in a bar of their own under a hairline across the card, as a
+/// SwiftUI sheet sets its cancellation and confirmation actions. Inside a
+/// [`modal`] shorter than the card, the title and the footer keep their
+/// height and the body takes what is left and scrolls. `id` names the body's
+/// scroll.
 pub fn dialog(
     theme: &Theme,
     id: impl Into<ElementId>,
@@ -233,17 +242,38 @@ pub fn dialog(
     footer: impl IntoElement,
 ) -> gpui::Div {
     dialog_card(theme)
+        .p_0()
         .min_h_0()
-        .gap(px(12.0))
-        .child(div().flex_none().child(title))
+        .child(
+            div()
+                .flex_none()
+                .px(px(DIALOG_PAD))
+                .pt(px(DIALOG_PAD))
+                .pb(px(DIALOG_TITLE_GAP))
+                .child(title),
+        )
         .child(
             crate::scroll::scrolls(
-                div().id(id).flex_1().min_h_0().flex().flex_col(),
+                div()
+                    .id(id)
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .px(px(DIALOG_PAD))
+                    .pb(px(DIALOG_PAD)),
                 crate::scroll::Axes::Vertical,
             )
             .child(body),
         )
-        .child(div().flex_none().child(footer))
+        .child(
+            div()
+                .flex_none()
+                .p(px(DIALOG_PAD))
+                .border_t_1()
+                .border_color(theme.border)
+                .child(footer),
+        )
 }
 
 /// Dialog title.
