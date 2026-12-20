@@ -454,6 +454,8 @@ pub struct TextField {
     case: Case,
     /// See [`Self::with_secure`].
     secure: bool,
+    /// See [`Self::disabled`].
+    pub(crate) disabled: bool,
     selected_range: Range<usize>,
     selection_reversed: bool,
     /// The IME composition range (underlined while composing).
@@ -537,6 +539,7 @@ impl TextField {
             shape: Shape::Line,
             case: Case::default(),
             secure: false,
+            disabled: false,
             selected_range: 0..0,
             selection_reversed: false,
             marked_range: None,
@@ -650,6 +653,30 @@ impl TextField {
     pub fn with_secure(mut self, secure: bool) -> Self {
         self.secure = secure;
         self
+    }
+
+    /// SwiftUI's `disabled(_:)`: the field takes no focus, no press and no
+    /// edit, and draws its text in the disabled colour. It still takes
+    /// [`Self::set_content`].
+    pub fn disabled(mut self, disabled: bool) -> Self {
+        self.disabled = disabled;
+        self
+    }
+
+    /// [`Self::disabled`] from here on. Disabling a focused field blurs it and
+    /// ends any composition under way.
+    pub fn set_disabled(&mut self, disabled: bool, window: &mut Window, cx: &mut Context<Self>) {
+        if self.disabled == disabled {
+            return;
+        }
+        self.disabled = disabled;
+        if disabled {
+            self.marked_range = None;
+            if self.focus_handle.is_focused(window) {
+                window.blur(cx);
+            }
+        }
+        cx.notify();
     }
 
     /// [`Self::with_secure`] from here on. Turning it on drops the undo

@@ -266,8 +266,15 @@ impl Render for TextField {
                 }
             })
             .key_context(key_context)
-            .track_focus(&self.focus_handle(cx))
-            .cursor(CursorStyle::IBeam)
+            .when(!self.disabled, |field| {
+                field
+                    .track_focus(&self.focus_handle(cx))
+                    .cursor(CursorStyle::IBeam)
+                    .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
+                    .on_secondary_press(cx.listener(Self::on_secondary_press))
+                    .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
+                    .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
+            })
             .on_action(cx.listener(Self::backspace))
             .on_action(cx.listener(Self::delete))
             .on_action(cx.listener(Self::left))
@@ -298,10 +305,6 @@ impl Render for TextField {
             .on_action(cx.listener(Self::paste))
             .on_action(cx.listener(Self::cut))
             .on_action(cx.listener(Self::copy))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::on_mouse_down))
-            .on_secondary_press(cx.listener(Self::on_secondary_press))
-            .on_mouse_up(MouseButton::Left, cx.listener(Self::on_mouse_up))
-            .on_mouse_up_out(MouseButton::Left, cx.listener(Self::on_mouse_up))
             .on_scroll(cx.listener(Self::on_scroll_wheel))
             .w_full()
             .when(self.shape == Shape::Fill, |field| field.h_full())
@@ -494,7 +497,7 @@ impl Element for TextFieldElement {
         let style = window.text_style();
 
         let text = chipped.text.clone();
-        let text_color = if is_placeholder {
+        let text_color = if is_placeholder || field.disabled {
             theme.text_faint
         } else {
             style.color

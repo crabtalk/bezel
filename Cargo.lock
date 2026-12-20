@@ -693,9 +693,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f6b275901f438bb0624a57e2fc1eb27dd0ccf7016936fde854dbe098f1f44f3d"
+checksum = "2fa84ffbc1c974c8c77f68c31b10a3e52df9ebbc60c255c880675aa05771b496"
 dependencies = [
  "accesskit",
  "anyhow",
@@ -767,9 +767,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-bench-metrics"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b7daa670ad59d2e1d07efe92a3a5fb4b99aa03d0a88b78206f72028f41d6d09c"
+checksum = "6c04e8bc20e8a5219dc92bca591e5013bd2a01c71600d34c44dabf6fc8c25950"
 dependencies = [
  "anyhow",
  "criterion",
@@ -780,9 +780,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-derive-refineable"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9a97ed8fc0c57153fed38e1134bfbdc0ea9ae800cb4b518df546b5c8157614c6"
+checksum = "4f54a6d7ade8a26ec81d39a0caab6511dd8cbc7f0be094111df4c06b6eb5afc5"
 dependencies = [
  "proc-macro2",
  "quote",
@@ -791,9 +791,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-http-client"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ee5f51063e0c7b9f959eea639a8a53dcb926ff5c940bb5d3bd2c1cfbd7e572b9"
+checksum = "ae2cb0d575f0aca073c4f797732ea9ca5ec23ccee5bd9394899eb3b46d35ce57"
 dependencies = [
  "anyhow",
  "bytes",
@@ -810,9 +810,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-macros"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0cf94777e0aa4df8cfa83e8c4b93d38dd0127445379655883a57fe211ba86bb0"
+checksum = "e98eae0fb0be7c028f787491cdf1297232e1ec9d673bca718f367731c7beef10"
 dependencies = [
  "heck",
  "proc-macro-crate",
@@ -823,9 +823,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6d00c70c2c8e3818311ff696b7d865ccf2cdb55820c876e30955fc4b1fb555f3"
+checksum = "a683954bdb4226454c15242068cb19bede753274e06cd64fc666a2b471dd404b"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -840,9 +840,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform-apple"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3823d7bab00fd36fc18d4134ebb4f43cfa6b60c9cbecbf6d782ffd2d57603b3e"
+checksum = "808a3bb6a4c3704a55607ed1261fbc25bf4ab1bf3a48bbaf8ca1342aa6cc84f5"
 dependencies = [
  "anyhow",
  "async-task",
@@ -880,9 +880,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform-ios"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2644139364ae7bfa8ac5305df7f13e2ff0fb46f1fc6a07f5b945ed0f39a3ecf7"
+checksum = "a07f02dce91103818344d1f8054818bddc6d3d4137669ccd68df3544acf1c9f0"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -902,9 +902,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform-linux"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ca58e8875e6270536b1ccee17c8ef95d54171cd00b1751ccd6255c642bdcb03c"
+checksum = "b71a811e5910a5bbc9d20e57cec6a2f089bce4c03fe0db697d05ea413f9d96af"
 dependencies = [
  "accesskit",
  "accesskit_unix",
@@ -946,9 +946,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform-macos"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "fffa2dc0cabe9ba550088725edf7e5027ebb53cc33947bc75a69d645c9527605"
+checksum = "be53e41c00f985091772f9244c9d4b9aeda71ef588b6c93295ebb9517ff06115"
 dependencies = [
  "accesskit",
  "accesskit_macos",
@@ -988,9 +988,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform-web"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "87f8816c01eff55b78ea0650dec36b7743f7d242094196c94cf30e770809981e"
+checksum = "0fe961365f63d12c7201c59876477ab479b14148c6f7231555665114bcf290ba"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -1018,9 +1018,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-platform-windows"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b609ca5d387dc21581f9f1de54925a396bd6eb22bc078efea1676655532725e3"
+checksum = "c7ad0afe252b35fa82442f9d51a229c6a69ad497d385603c2b743a374b841ded"
 dependencies = [
  "accesskit",
  "accesskit_windows",
@@ -1047,18 +1047,18 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-refineable"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2199d6247e0f8687a4740c6b4fcff0fb869edbd2d644005dfac4cf8a1def5f36"
+checksum = "0b2cbd276a37d42dedde463fa0c225c39b4ddf790425f612db4937d094dd31ef"
 dependencies = [
  "bezel-gpui-derive-refineable",
 ]
 
 [[package]]
 name = "bezel-gpui-renderer-d3d11"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ae5ff5cfd3961bf1976b2e1eba0b95d47eb24723288e200e6e255876fdcee331"
+checksum = "0491535f2f4a1ad91dae260edc7758a1afa2ac37dd63b1cbb541ae975bd81fdb"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -1074,9 +1074,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-renderer-wgpu"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5fa2ed5e39846be903359efff56ea5250c8923878dbe4343bf83b5ef6097a734"
+checksum = "cf549203d58c887c0b4915e5544f8dc2faabc39313527ec795236d0482f21d6b"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -1103,9 +1103,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-scheduler"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "eaa99b7db3b3e3ea210ccedfa48c26d1d31c81259b9ba103930bc170eb4b5320"
+checksum = "448d524955df8ecb816e7d8727c13118a86742e680a857ebfb913084686fa6c8"
 dependencies = [
  "async-task",
  "backtrace",
@@ -1118,9 +1118,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-shared-string"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "7a3ed3901e99c17683e38cb64196be6697c663f792a936c06aeaa18eb09b03f2"
+checksum = "d275a61019bcf352fbe2b5807a3419bd0e272410397fc97c6934028a23ad0d35"
 dependencies = [
  "schemars 1.2.3",
  "serde",
@@ -1129,9 +1129,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-sum-tree"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a65f26337c15718af5ba6aeb341b6d286bc527cc299bbceb2d79e6da777bfbc0"
+checksum = "7eac285b3e2e38a696d9dad6a2f1f0a5f0f6ef973f051a979ba893bf49d23a99"
 dependencies = [
  "heapless",
  "rayon",
@@ -1139,9 +1139,9 @@ dependencies = [
 
 [[package]]
 name = "bezel-gpui-util"
-version = "0.4.3+gpui.cb5490"
+version = "0.4.4+gpui.cb5490"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e359e88dcb2cc863b85385554f075c19bd9fc98bc69d51c64bc14fbfae6b89ed"
+checksum = "1662c0b09abf919402211cb922e54defc0c33f3bc5e7614581a7b13cd6104e93"
 dependencies = [
  "anyhow",
  "log",
