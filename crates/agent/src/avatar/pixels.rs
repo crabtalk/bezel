@@ -105,7 +105,7 @@ pub fn mascot(face: &Face, t: f32) -> AnyElement {
     canvas(
         move |_: Bounds<Pixels>, _, _| (),
         move |bounds, (), window, cx| {
-            let color = tint.unwrap_or(Theme::of(cx).accent);
+            let color = tint.unwrap_or(Theme::of(cx).text_dim);
             paint(window, bounds, &rows, color);
         },
     )

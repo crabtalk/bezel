@@ -525,28 +525,12 @@ impl Render for Gallery {
                                     .text_color(theme.text_muted)
                                     .child(*path)
                             })),
-                        div()
-                            .mt(px(4.0))
-                            .flex()
-                            .flex_row()
-                            .justify_end()
-                            .gap(px(8.0))
-                            .child(
-                                div()
-                                    .id("dialog-cancel")
-                                    .on_click(cx.listener(|view, _, _, cx| view.close_dialog(cx)))
-                                    .child(theme.button(
-                                        "Cancel",
-                                        ButtonStyle::Ghost,
-                                        Some(Fade::new(view, "g-dialog-no")),
-                                    )),
-                            )
-                            .child(
-                                div()
-                                    .id("dialog-confirm")
-                                    .on_click(cx.listener(|view, _, _, cx| view.close_dialog(cx)))
-                                    .child(theme.button("Discard", ButtonStyle::Destructive, None)),
-                            ),
+                        popover::DialogActions::new("gallery-dialog", "Discard")
+                            .destructive()
+                            .cancel(cx.listener(|view, _, _, cx| view.close_dialog(cx)))
+                            .on_confirm(cx.listener(|view, _, _, cx| view.close_dialog(cx))),
+                        window,
+                        cx,
                     )
                     .into_any_element(),
                     cx.listener(|view, _, _, cx| view.close_dialog(cx)),

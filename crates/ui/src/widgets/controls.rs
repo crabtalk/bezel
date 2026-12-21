@@ -18,9 +18,9 @@ use theme::{TextStyle, Theme, ThemeExt, Typeset};
 
 /// A [`Controls::toggle`]'s track and knob, width by height, and the knob's
 /// inset from the track's edge.
-const SWITCH: (f32, f32) = (54.0, 24.0);
-const KNOB: (f32, f32) = (32.0, 20.0);
-const KNOB_INSET: f32 = 2.0;
+const SWITCH: (f32, f32) = (36.0, 16.0);
+const KNOB: (f32, f32) = (21.0, 13.0);
+const KNOB_INSET: f32 = 1.5;
 
 /// The drag payload of a [`Controls::slider`], carrying the id of the slider
 /// the gesture started on.
@@ -43,9 +43,10 @@ pub fn slider_fraction(
 }
 
 pub trait Controls: ThemeExt {
-    /// Display-only toggle switch: a 54×24 pill whose white 32×20 capsule knob
-    /// sits 2pt in and slides right, the track filling with the accent when on,
-    /// as a SwiftUI `.switch` toggle draws on macOS 26.6 (2026-12-21).
+    /// Display-only toggle switch: a 36×16 pill whose white 21×13 capsule knob
+    /// sits 1.5pt in and slides right, the track filling with the accent when
+    /// on, as a SwiftUI `.switch` toggle draws in a grouped `Form`'s row on
+    /// macOS 26.6 (2026-12-21).
     /// State is owned by the parent row — the caller adds `.id(..)` and
     /// `.on_click(..)`.
     fn toggle(&self, on: bool) -> Div {
