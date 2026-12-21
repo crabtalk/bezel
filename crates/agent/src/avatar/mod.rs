@@ -36,7 +36,7 @@ pub struct Face {
     pub shape: Shape,
     pub eyes: Eyes,
     pub motion: Motion,
-    /// `None` follows `theme.accent`.
+    /// `None` follows `theme.text_dim`.
     pub color: Option<Hsla>,
 }
 
@@ -160,7 +160,7 @@ pub fn avatar(pose: Pose) -> AnyElement {
         move |_: Bounds<Pixels>, _, _| (),
         move |bounds, (), window, cx| {
             let theme = Theme::of(cx);
-            let head = pose.color.unwrap_or(theme.accent);
+            let head = pose.color.unwrap_or(theme.text_dim);
             // Whichever end of the theme reads as a hole in this body.
             let text = flatten(theme.text, head);
             let ink = if legible_on(head, theme.bg, text) == theme.bg {

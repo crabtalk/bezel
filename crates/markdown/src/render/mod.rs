@@ -305,6 +305,9 @@ pub struct Editing<'a> {
     /// passes [`Typography::scaled`].
     pub typography: Option<Typography>,
     pub text_color: Option<Hsla>,
+    /// The face the document's text is set in. `None` takes the theme's
+    /// body face.
+    pub font: Option<SharedString>,
     /// Makes a task block's checkbox a control, and says who answers the
     /// press. `None` paints a mark.
     pub toggle: Option<Toggle>,
@@ -356,6 +359,9 @@ impl Editing<'_> {
         if let Some(color) = self.text_color {
             theme.text = color;
         }
+        if let Some(font) = &self.font {
+            theme.font_body = font.clone();
+        }
         theme
     }
 }
@@ -373,6 +379,7 @@ impl Default for Editing<'_> {
             caption: Caption::default(),
             typography: None,
             text_color: None,
+            font: None,
             toggle: None,
             image: None,
             image_menu: None,
@@ -655,6 +662,7 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
         caption,
         typography,
         text_color: _,
+        font: _,
         toggle,
         image,
         image_menu,
@@ -1124,29 +1132,25 @@ fn block_element(
         } => {
             let overlay = overlay.at(Part::Code);
             let height = overlay.held_height().or(*height);
-            // The caret in the fence gives the source back. A painted block is
-            // still an editable one, and typing into it otherwise edits what
-            // the reader cannot see.
-            let fence = overlay
-                .caret()
-                .is_none()
-                .then(|| {
-                    Some(fence::Fence {
-                        language: language.as_deref()?,
-                        code: &code.text,
-                        height,
-                        rewrite: overlay.fence.map(|host| {
-                            let (rewrite, ix) = (host.rewrite.clone(), overlay.block);
-                            Rc::new(move |code: String, window: &mut Window, cx: &mut App| {
-                                rewrite(ix, code, window, cx)
-                            }) as fence::Rewrite
-                        }),
-                    })
-                })
-                .flatten();
-            let painted = match fence {
-                Some(fence) => fence::render(&fence, overlay.block, window, cx),
-                None => fence::Painted::Code(None),
+            let fence = language.as_deref().map(|language| fence::Fence {
+                language,
+                code: &code.text,
+                height,
+                rewrite: overlay.fence.map(|host| {
+                    let (rewrite, ix) = (host.rewrite.clone(), overlay.block);
+                    Rc::new(move |code: String, window: &mut Window, cx: &mut App| {
+                        rewrite(ix, code, window, cx)
+                    }) as fence::Rewrite
+                }),
+            });
+            // The caret in the fence gives the source back, under the same
+            // note as without it.
+            let painted = match (fence, overlay.caret()) {
+                (Some(fence), None) => fence::render(&fence, overlay.block, window, cx),
+                (Some(fence), Some(_)) => {
+                    fence::Painted::Code(fence::note(&fence, overlay.block, window, cx))
+                }
+                (None, _) => fence::Painted::Code(None),
             };
             match painted {
                 // Painted, there is no text under the selection to carry it —

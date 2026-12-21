@@ -22,6 +22,11 @@ geist-weights = ["ui/geist-weights"]
 # The platform backend, off by default: a wasm consumer picks the browser's
 # for itself, and a library consumer opens no window at all.
 platform = ["dep:gpui_platform"]
+# gpui's own features, for a consumer that reaches gpui through this crate.
+test-support = ["gpui/test-support"]
+runtime-shaders = ["gpui_platform?/runtime_shaders"]
+wayland = ["gpui_platform?/wayland"]
+x11 = ["gpui_platform?/x11"]
 
 [dependencies]
 agent.workspace = true

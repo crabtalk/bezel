@@ -1,5 +1,5 @@
 use crate::{
-    DataStore,
+    DataStore, Request,
     host::Host,
     page::{Edit, Page, Present as _, Report},
 };
@@ -107,6 +107,8 @@ pub enum WebViewEvent {
     NewWindow(String),
     /// The page logged, with a page built [`WebView::with_console`].
     Console(ConsoleMessage),
+    /// The page asked for a URL on a scheme of [`WebView::with_scheme`].
+    Request(Request),
     /// A pinch or a smart magnify changed [`WebView::magnification`].
     Magnified,
     /// The page backend or runtime failed.
@@ -301,6 +303,15 @@ impl WebView {
     /// Set before the page's first paint.
     pub fn with_read_access(self, directory: impl Into<std::path::PathBuf>) -> Self {
         *self.page.read_access.borrow_mut() = Some(directory.into());
+        self
+    }
+
+    /// Has the host answer the page's requests for `scheme://host/path` URLs,
+    /// each a [`WebViewEvent::Request`], the page's own document among them.
+    /// Read at the first paint. `scheme` is lowercase ASCII letters, digits,
+    /// `+`, `-` and `.`, and none the engine handles itself (`http`, `file`).
+    pub fn with_scheme(self, scheme: impl Into<String>) -> Self {
+        self.page.schemes.borrow_mut().push(scheme.into());
         self
     }
 
@@ -647,6 +658,9 @@ impl WebView {
             }
             Report::Opened(url) => cx.emit(WebViewEvent::NewWindow(url)),
             Report::Console(message) => cx.emit(WebViewEvent::Console(message)),
+            Report::Requested(url, responder) => {
+                cx.emit(WebViewEvent::Request(Request::new(url, responder)))
+            }
             #[cfg(target_os = "macos")]
             Report::Magnified => cx.emit(WebViewEvent::Magnified),
             #[cfg(target_os = "macos")]

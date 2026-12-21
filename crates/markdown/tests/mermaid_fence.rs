@@ -119,3 +119,61 @@ fn an_edited_fence_shows_its_last_diagram_until_the_next_is_drawn(cx: &mut TestA
             .is_some()
     );
 }
+
+/// The page under a fence that did not paint, counting the presses that reach
+/// it.
+struct Host {
+    pressed: usize,
+}
+
+impl Render for Host {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let doc = parse("```mermaid\nflowchart LR\n  A -->\n```\n");
+        div()
+            .w(px(320.0))
+            .on_mouse_down(
+                gpui::MouseButton::Left,
+                cx.listener(|host, _, _, _| host.pressed += 1),
+            )
+            .child(render_with(&doc, Editing::default(), window, cx))
+    }
+}
+
+#[gpui::test]
+fn a_fence_note_selects_and_copies_and_keeps_its_press(cx: &mut TestAppContext) {
+    cx.update(|cx| theme::Theme::install(theme::Appearance::Dark, cx));
+    let window = cx.add_window(|_, _| Host { pressed: 0 });
+    let mut cx = VisualTestContext::from_window(window.into(), cx);
+    cx.simulate_resize(size(px(320.0), px(600.0)));
+    cx.run_until_parked();
+    let at = cx
+        .debug_bounds(markdown::fence::NOTE_SELECTOR)
+        .expect("the note is drawn")
+        .center();
+    for click_count in 1..=2 {
+        cx.simulate_event(gpui::MouseDownEvent {
+            button: gpui::MouseButton::Left,
+            position: at,
+            modifiers: gpui::Modifiers::default(),
+            click_count,
+            first_mouse: false,
+        });
+        cx.simulate_event(gpui::MouseUpEvent {
+            button: gpui::MouseButton::Left,
+            position: at,
+            modifiers: gpui::Modifiers::default(),
+            click_count,
+        });
+    }
+    cx.run_until_parked();
+    cx.simulate_keystrokes(if cfg!(target_os = "macos") {
+        "cmd-c"
+    } else {
+        "ctrl-c"
+    });
+    let copied = cx.update(|_, cx| cx.read_from_clipboard().and_then(|item| item.text()));
+    assert!(copied.is_some_and(|text| !text.is_empty()));
+    window
+        .update(&mut cx, |host, _, _| assert_eq!(host.pressed, 0))
+        .unwrap();
+}

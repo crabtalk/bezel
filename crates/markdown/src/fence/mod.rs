@@ -16,13 +16,15 @@ mod chrome;
 pub mod highlight;
 #[cfg(feature = "mermaid")]
 pub mod mermaid;
+mod note;
 
 use std::rc::Rc;
 
 use gpui::{AnyElement, App, Global, SharedString, Window};
 
 pub(crate) use chrome::{CODE_PADDING_X, CODE_PADDING_Y, copy_button};
-pub use chrome::{NOTE_SELECTOR, fence_band, fence_note, fence_panel};
+pub use chrome::{fence_band, fence_panel};
+pub use note::{NOTE_SELECTOR, fence_note};
 
 /// Replaces the painted fence's code — see [`Fence::rewrite`].
 pub type Rewrite = Rc<dyn Fn(String, &mut Window, &mut App)>;
@@ -89,4 +91,18 @@ pub(crate) fn render(
         };
     }
     Painted::Code(None)
+}
+
+/// Why the fence's code would not be painted, for a fence showing its code.
+pub(crate) fn note(
+    fence: &Fence<'_>,
+    #[cfg_attr(not(feature = "mermaid"), allow(unused_variables))] block: usize,
+    #[cfg_attr(not(feature = "mermaid"), allow(unused_variables))] window: &mut Window,
+    #[cfg_attr(not(feature = "mermaid"), allow(unused_variables))] cx: &mut App,
+) -> Option<SharedString> {
+    #[cfg(feature = "mermaid")]
+    if fence.language == self::mermaid::LANGUAGE {
+        return self::mermaid::render(fence.code, fence.height, block, window, cx).err();
+    }
+    None
 }

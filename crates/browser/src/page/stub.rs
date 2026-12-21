@@ -1,10 +1,22 @@
-use crate::page::{Edit, Page, Present, Report};
+use crate::{
+    Response,
+    page::{Edit, Page, Present, Report},
+};
 use gpui::{App, Bounds, Pixels, Window};
 use std::rc::Rc;
 
 pub(super) const BINDS_EDITS: bool = false;
 
 pub(crate) struct State;
+
+/// No page is built here, so none asks.
+pub(crate) enum Responder {}
+
+impl Responder {
+    pub(crate) fn respond(self, _: Response) {
+        match self {}
+    }
+}
 
 impl State {
     pub(super) fn new(_cx: &App, reports: async_channel::Sender<Report>) -> Self {

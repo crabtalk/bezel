@@ -10,11 +10,13 @@
 mod frame;
 mod host;
 mod page;
+mod scheme;
 mod store;
 mod view;
 
 #[cfg(target_family = "wasm")]
 pub use frame::Frame;
+pub use scheme::{Request, Response};
 pub use store::{DataStore, Usage};
 pub use view::{
     ConsoleLevel, ConsoleMessage, EvalError, LoadState, Presentation, Viewport, WebView,

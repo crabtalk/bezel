@@ -23,7 +23,7 @@ pub use controls::{Controls, SliderDrag, slider_fraction};
 pub(crate) use controls::{on_track_height, track};
 pub use icon::Icons;
 pub use layout::{Layout, SPLIT_HANDLE_HIT, SplitDrag, SplitStyle};
-pub use scaffolding::{OPTION_CARD_HEIGHT, OPTION_CARD_RADIUS, Scaffolding};
+pub use scaffolding::{OPTION_CARD_HEIGHT, OPTION_CARD_RADIUS, SECTION_GAP, Scaffolding};
 pub use status::Status;
 
 /// What a control paints in the 1px border it keeps for

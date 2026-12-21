@@ -22,15 +22,26 @@ pub const OPTION_CARD_HEIGHT: f32 = 148.0;
 /// bounding box and not to its corner radius — a preview that paints its own
 /// background will square off the corners and cover the frame's border with it.
 pub const OPTION_CARD_RADIUS: f32 = 10.0;
-/// A card row's horizontal padding — `../desktop`'s `Row`: `px-4`.
-const ROW_INSET: f32 = 16.0;
-/// The leading symbol's size.
-const ROW_ICON: f32 = 16.0;
+/// A card row's horizontal padding. Measured 2026-12-21 on macOS 26.6 off a
+/// SwiftUI `.grouped` `Form`: the row's content starts 10pt in from its card.
+const ROW_INSET: f32 = 10.0;
+/// The leading symbol's size: an SF Symbol beside 13pt body text in a
+/// SwiftUI `Label` stands ~14pt tall (macOS 26.6, 2026-12-21).
+const ROW_ICON: f32 = 14.0;
 /// Between a row's leading symbol and its text.
 const ROW_GAP: f32 = Theme::SPACE;
-/// A card row's vertical padding. Measured 2026-09-01 off the macOS General
-/// pane: a ~40pt row over `TextStyle::Body`'s 21pt line box.
-const ROW_PAD_Y: f32 = 10.0;
+/// A card row's least height and least padding above and below its content.
+/// A SwiftUI `.grouped` `Form` row is 36pt for a line of text and 8pt over and
+/// under a taller control: 40pt for a switch (macOS 26.6, 2026-12-21).
+const ROW_MIN_HEIGHT: f32 = 36.0;
+const ROW_PAD_Y: f32 = 8.0;
+/// Between a grouped form's sections. Measured 2026-12-21 on macOS 26.6 off a
+/// SwiftUI `.grouped` `Form`, as are the header's: a header's line sits 30pt
+/// under the card above and 10pt over its own.
+pub const SECTION_GAP: f32 = 10.0;
+/// Above a section header, over [`SECTION_GAP`], and below it, to its card.
+const HEADER_LEAD: f32 = 20.0;
+const HEADER_GAP: f32 = 10.0;
 /// Clear space between the frame and the selection ring.
 const RING_GAP: f32 = 2.0;
 /// Thickness of the selection ring.
@@ -170,6 +181,14 @@ pub trait Scaffolding: ThemeExt {
             )
     }
 
+    /// A grouped form's section header, over its [`Self::group_box`]. `first`
+    /// drops the room above it, for a section that opens the form.
+    fn section_header(&self, title: impl Into<SharedString>, first: bool) -> Div {
+        self.field_label(title)
+            .when(!first, |el| el.pt(px(HEADER_LEAD)))
+            .pb(px(HEADER_GAP))
+    }
+
     /// Section card: a rounded plate at [`Theme::card_glass_bg`], its own tone
     /// carrying the edge the way a SwiftUI grouped `Form` section does.
     fn group_box(&self) -> Div {
@@ -193,6 +212,9 @@ pub trait Scaffolding: ThemeExt {
         div()
             .px(px(ROW_INSET))
             .py(px(ROW_PAD_Y))
+            // The least height is the row's below its hairline: gpui counts a
+            // border inside it.
+            .min_h(px(ROW_MIN_HEIGHT + if first { 0.0 } else { 1.0 }))
             .when(!first, |el| el.border_t_1().border_color(theme.border))
             .flex()
             .flex_row()
@@ -200,21 +222,27 @@ pub trait Scaffolding: ThemeExt {
             .gap(px(ROW_GAP))
     }
 
-    /// The leading symbol on a row: a bare glyph, sized to the text beside it,
-    /// the way the macOS General pane carries one.
-    fn row_icon(&self, icon: impl Into<Icon>) -> Div {
-        let theme = self.theme();
+    /// The column down a row's leading edge that [`Self::row_icon`] draws in,
+    /// empty: for a row that holds its place beside rows with a symbol, or a
+    /// mark of its own.
+    fn row_slot(&self) -> Div {
         div()
             .flex_none()
             .size(px(ROW_ICON))
             .flex()
             .items_center()
             .justify_center()
-            .child(
-                crate::icons::icon(icon)
-                    .size(px(ROW_ICON))
-                    .text_color(theme.text_muted),
-            )
+    }
+
+    /// The leading symbol on a row: a bare glyph, sized to the text beside it,
+    /// the way the macOS General pane carries one.
+    fn row_icon(&self, icon: impl Into<Icon>) -> Div {
+        let theme = self.theme();
+        self.row_slot().child(
+            crate::icons::icon(icon)
+                .size(px(ROW_ICON))
+                .text_color(theme.text_muted),
+        )
     }
 
     /// Row title. Clipped rather than ellipsised: an ellipsis sets

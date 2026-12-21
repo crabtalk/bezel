@@ -129,7 +129,15 @@ impl Card {
                     .flex_1()
                     .min_h_0()
                     .when(!self.selected, |pane| pane.overflow_hidden())
-                    .child(content)
+                    .map(|pane| match node.shape.unwrap_or_default() {
+                        // A shape's text sits in its middle, and from its top
+                        // once it runs taller than the shape.
+                        Shape::Rect => pane.child(content),
+                        _ => pane
+                            .flex()
+                            .flex_col()
+                            .child(div().w_full().my_auto().child(content)),
+                    })
                     .into_any_element()
                 } else {
                     content

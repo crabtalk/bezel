@@ -1,6 +1,15 @@
 //! Rows, headings, key hints and dialog primitives.
 
 use super::*;
+use crate::widgets::{Button, ButtonStyle, Buttons};
+use gpui::{App, ClickEvent, RenderOnce, ScrollHandle, Window};
+
+/// A dialog's edge to its content, and between its body and its buttons:
+/// 20pt, an `NSAlert`'s (macOS 26.6, 2026-12-21).
+const DIALOG_PAD: f32 = 20.0;
+/// Between a dialog's title and its body: an `NSAlert`'s message to its
+/// informative text, 10pt (macOS 26.6, 2026-12-21).
+const DIALOG_TITLE_GAP: f32 = 10.0;
 
 /// One menu row (the reference `menuItem`): `gap-2.5 rounded-lg px-2 py-1.5`,
 /// active = `bg-white/10 text-foreground`. The caller adds the id/click
@@ -54,19 +63,18 @@ pub fn menu_row(theme: &Theme, active: bool, fade: Option<Fade>) -> gpui::Div {
     }
 }
 
-/// Small uppercase section heading inside a floating menu (the reference
-/// `MenuHeading`): `px-2 pb-1 pt-1.5 uppercase tracking-[0.1em]
-/// text-muted-foreground/60`. gpui has no letter-spacing; the tracking is
-/// approximated with hair spaces.
+/// A section heading inside a floating menu, as `NSMenuItem.sectionHeader`
+/// sets one: 11pt semibold, in the secondary tone, as tall as an item (macOS
+/// 26.6, 2026-12-21).
 pub fn menu_heading(theme: &Theme, label: impl Into<SharedString>) -> gpui::Div {
-    let label = label.into();
+    let pad = (menu_row_height() - TextStyle::Subheadline.painted_line_height()) / 2.0;
     div()
-        .px(px(8.0))
-        .pb(px(4.0))
-        .pt(px(6.0))
-        .text_style(TextStyle::Caption2)
-        .text_color(theme.text_muted.opacity(0.6))
-        .child(tracked_upper(&label))
+        .px(px(MENU_ROW_INSET))
+        .py(px(pad))
+        .text_style(TextStyle::Subheadline)
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(theme.text_muted)
+        .child(label.into())
 }
 
 /// A line of plain text in a menu — see [`crate::menu::Item::Note`].
@@ -79,30 +87,13 @@ pub fn menu_note(theme: &Theme, text: impl Into<SharedString>) -> gpui::Div {
         .child(text.into())
 }
 
-/// Uppercase + hair-space tracking (see [`menu_heading`]).
-pub fn tracked_upper(label: &str) -> String {
-    let upper = label.to_uppercase();
-    let mut out = String::with_capacity(upper.len() * 2);
-    let mut first = true;
-    for ch in upper.chars() {
-        if !first {
-            out.push('\u{200A}'); // hair space ≈ 0.1em tracking
-        }
-        out.push(ch);
-        first = false;
-    }
-    out
-}
-
-/// Hairline divider between menu sections (the reference `MenuSeparator`:
-/// `mx-1 my-1 h-px bg-white/[0.07]`).
+/// Hairline divider between menu sections, across the card's full width. An
+/// `NSMenu` separator takes 11pt (macOS 26.6, 2026-12-21).
 pub fn divider(theme: &Theme) -> gpui::Div {
-    // Full-bleed: negative margins cancel the card's p-1 inset so the hairline
-    // runs border to border (user request).
     div()
         .h(px(1.0))
-        .mx(px(-4.0))
-        .my(px(4.0))
+        .mx(px(-MENU_PAD))
+        .my(px(5.0))
         .bg(theme.border_faint)
 }
 
@@ -210,7 +201,7 @@ pub fn search_line(theme: &Theme, input: AnyElement) -> gpui::Div {
 pub fn dialog_card(theme: &Theme) -> gpui::Div {
     div()
         .w(px(360.0))
-        .p(px(20.0))
+        .p(px(DIALOG_PAD))
         .rounded(px(DIALOG_RADIUS))
         .bg(theme.surface_dialog)
         .border_1()
@@ -222,28 +213,164 @@ pub fn dialog_card(theme: &Theme) -> gpui::Div {
 }
 
 /// A [`dialog_card`] in three parts: `title`, `body` and `footer`, the
-/// buttons. Inside a [`modal`] shorter than the card, the title and the footer
-/// keep their height and the body takes what is left and scrolls. `id` names
-/// the body's scroll.
+/// buttons, laid out as an `NSAlert` is: the buttons [`DIALOG_PAD`] under
+/// the body. Inside a [`modal`] shorter than the card, the title and the
+/// footer keep their height and the body takes what is left and scrolls; a
+/// hairline then marks the edge the body runs under, as a bar's does on
+/// macOS 26. `id` names the body's scroll and keys its handle in `window`.
 pub fn dialog(
     theme: &Theme,
     id: impl Into<ElementId>,
     title: impl IntoElement,
     body: impl IntoElement,
     footer: impl IntoElement,
+    window: &mut Window,
+    cx: &mut App,
 ) -> gpui::Div {
+    let id = id.into();
+    let scroll = window
+        .use_keyed_state(id.clone(), cx, |_, _| ScrollHandle::new())
+        .read(cx)
+        .clone();
+    // Unmeasured until the body's first layout, which decides the edges.
+    if scroll.bounds().size.height == px(0.0) {
+        window.request_animation_frame();
+    }
+    let (offset, max) = (-scroll.offset().y, scroll.max_offset().y);
+    let edge = |under: bool| match under {
+        true => theme.border,
+        false => gpui::transparent_black(),
+    };
     dialog_card(theme)
+        .p_0()
         .min_h_0()
-        .gap(px(12.0))
-        .child(div().flex_none().child(title))
+        .child(
+            div()
+                .flex_none()
+                .px(px(DIALOG_PAD))
+                .pt(px(DIALOG_PAD))
+                .pb(px(DIALOG_TITLE_GAP))
+                .border_b_1()
+                .border_color(edge(offset > px(0.5)))
+                .child(title),
+        )
         .child(
             crate::scroll::scrolls(
-                div().id(id).flex_1().min_h_0().flex().flex_col(),
+                div()
+                    .id(id)
+                    .track_scroll(&scroll)
+                    .flex_1()
+                    .min_h_0()
+                    .flex()
+                    .flex_col()
+                    .px(px(DIALOG_PAD)),
                 crate::scroll::Axes::Vertical,
             )
             .child(body),
         )
-        .child(div().flex_none().child(footer))
+        .child(
+            div()
+                .flex_none()
+                .p(px(DIALOG_PAD))
+                .border_t_1()
+                .border_color(edge(max - offset > px(0.5)))
+                .child(footer),
+        )
+}
+
+/// What Cancel does when clicked.
+type Press = dyn Fn(&ClickEvent, &mut Window, &mut App);
+/// What the confirm does, by pointer or key.
+type Activate = dyn Fn(&(), &mut Window, &mut App);
+
+/// A dialog's buttons by the part each plays, laid out as macOS lays out an
+/// alert's: `leading` at the start, then Cancel, then the prominent confirm
+/// at the end, 8 apart. The buttons' ids are `(id, 0)` for Cancel and
+/// `(id, 1)` for the confirm.
+#[derive(IntoElement)]
+pub struct DialogActions {
+    id: SharedString,
+    leading: Option<AnyElement>,
+    cancel: Option<Box<Press>>,
+    confirm: SharedString,
+    on_confirm: Option<Box<Activate>>,
+    destructive: bool,
+}
+
+impl DialogActions {
+    /// The confirm labelled `confirm`, disabled until [`Self::on_confirm`].
+    pub fn new(id: impl Into<SharedString>, confirm: impl Into<SharedString>) -> Self {
+        Self {
+            id: id.into(),
+            leading: None,
+            cancel: None,
+            confirm: confirm.into(),
+            on_confirm: None,
+            destructive: false,
+        }
+    }
+
+    /// A Cancel button, pressed to `cancel`.
+    pub fn cancel(mut self, cancel: impl Fn(&ClickEvent, &mut Window, &mut App) + 'static) -> Self {
+        self.cancel = Some(Box::new(cancel));
+        self
+    }
+
+    /// What the confirm does, by pointer or key.
+    pub fn on_confirm(mut self, confirm: impl Fn(&(), &mut Window, &mut App) + 'static) -> Self {
+        self.on_confirm = Some(Box::new(confirm));
+        self
+    }
+
+    /// The confirm destroys something: SwiftUI's `role: .destructive`, drawn
+    /// [`ButtonStyle::Destructive`].
+    pub fn destructive(mut self) -> Self {
+        self.destructive = true;
+        self
+    }
+
+    /// Held at the row's start, away from the buttons.
+    pub fn leading(mut self, leading: impl IntoElement) -> Self {
+        self.leading = Some(leading.into_any_element());
+        self
+    }
+}
+
+impl RenderOnce for DialogActions {
+    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+        let theme = Theme::of(cx);
+        let id = self.id;
+        div()
+            .flex()
+            .flex_row()
+            .items_center()
+            .justify_end()
+            .gap(px(8.0))
+            .children(self.leading.map(|leading| div().mr_auto().child(leading)))
+            .children(self.cancel.map(|cancel| {
+                theme
+                    .button("Cancel", ButtonStyle::Secondary, None)
+                    .id((id.clone(), 0usize))
+                    .on_click(cancel)
+            }))
+            .child(
+                Button::new((id, 1usize), self.confirm)
+                    .button_style(match self.destructive {
+                        true => ButtonStyle::Destructive,
+                        false => ButtonStyle::Prominent,
+                    })
+                    .when_some(self.on_confirm, |button, confirm| button.on_press(confirm)),
+            )
+    }
+}
+
+/// A line of secondary text in a dialog: beside its actions, or under a
+/// field.
+pub fn dialog_note(theme: &Theme, text: impl Into<SharedString>) -> gpui::Div {
+    div()
+        .text_style(TextStyle::Subheadline)
+        .text_color(theme.text_muted)
+        .child(text.into())
 }
 
 /// Dialog title.

@@ -75,6 +75,13 @@ fn gamma_decode(x: f32) -> f32 {
     }
 }
 
+/// `color`'s oklch hue, in degrees, and chroma.
+pub fn hue_chroma(color: Hsla) -> (f32, f32) {
+    let [r, g, b] = hsl_to_rgb(color.h, color.s, color.l);
+    let [_, a, b] = linear_to_oklab([gamma_decode(r), gamma_decode(g), gamma_decode(b)]);
+    (b.atan2(a).to_degrees().rem_euclid(360.0), a.hypot(b))
+}
+
 /// Linear sRGB → OKLab.
 fn linear_to_oklab([r, g, b]: [f32; 3]) -> [f32; 3] {
     let l = (0.412_221_47 * r + 0.536_332_55 * g + 0.051_445_995 * b).cbrt();
@@ -117,7 +124,7 @@ pub fn lightness(color: Hsla) -> f32 {
 /// shifts the hue instead of dropping the saturation. Tailwind's neutral ramps
 /// taper their chroma at both ends by hand for the same reason; here the taper
 /// is whatever the gamut allows, so no ramp has to be tabulated.
-fn fit_chroma(l: f32, chroma: f32, hue: f32) -> f32 {
+pub(crate) fn fit_chroma(l: f32, chroma: f32, hue: f32) -> f32 {
     let fits = |c: f32| {
         oklch_to_linear(l, c, hue)
             .iter()
