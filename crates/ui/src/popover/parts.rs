@@ -61,19 +61,18 @@ pub fn menu_row(theme: &Theme, active: bool, fade: Option<Fade>) -> gpui::Div {
     }
 }
 
-/// Small uppercase section heading inside a floating menu (the reference
-/// `MenuHeading`): `px-2 pb-1 pt-1.5 uppercase tracking-[0.1em]
-/// text-muted-foreground/60`. gpui has no letter-spacing; the tracking is
-/// approximated with hair spaces.
+/// A section heading inside a floating menu, as `NSMenuItem.sectionHeader`
+/// sets one: 11pt semibold, in the secondary tone, as tall as an item (macOS
+/// 26.6, 2026-12-21).
 pub fn menu_heading(theme: &Theme, label: impl Into<SharedString>) -> gpui::Div {
-    let label = label.into();
+    let pad = (menu_row_height() - TextStyle::Subheadline.painted_line_height()) / 2.0;
     div()
-        .px(px(8.0))
-        .pb(px(4.0))
-        .pt(px(6.0))
-        .text_style(TextStyle::Caption2)
-        .text_color(theme.text_muted.opacity(0.6))
-        .child(tracked_upper(&label))
+        .px(px(MENU_ROW_INSET))
+        .py(px(pad))
+        .text_style(TextStyle::Subheadline)
+        .font_weight(gpui::FontWeight::SEMIBOLD)
+        .text_color(theme.text_muted)
+        .child(label.into())
 }
 
 /// A line of plain text in a menu — see [`crate::menu::Item::Note`].
@@ -86,30 +85,13 @@ pub fn menu_note(theme: &Theme, text: impl Into<SharedString>) -> gpui::Div {
         .child(text.into())
 }
 
-/// Uppercase + hair-space tracking (see [`menu_heading`]).
-pub fn tracked_upper(label: &str) -> String {
-    let upper = label.to_uppercase();
-    let mut out = String::with_capacity(upper.len() * 2);
-    let mut first = true;
-    for ch in upper.chars() {
-        if !first {
-            out.push('\u{200A}'); // hair space ≈ 0.1em tracking
-        }
-        out.push(ch);
-        first = false;
-    }
-    out
-}
-
-/// Hairline divider between menu sections (the reference `MenuSeparator`:
-/// `mx-1 my-1 h-px bg-white/[0.07]`).
+/// Hairline divider between menu sections, across the card's full width. An
+/// `NSMenu` separator takes 11pt (macOS 26.6, 2026-12-21).
 pub fn divider(theme: &Theme) -> gpui::Div {
-    // Full-bleed: negative margins cancel the card's p-1 inset so the hairline
-    // runs border to border (user request).
     div()
         .h(px(1.0))
-        .mx(px(-4.0))
-        .my(px(4.0))
+        .mx(px(-MENU_PAD))
+        .my(px(5.0))
         .bg(theme.border_faint)
 }
 

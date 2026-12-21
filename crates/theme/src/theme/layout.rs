@@ -175,15 +175,17 @@ impl Theme {
     pub fn panel_radius() -> f32 {
         Self::radius(1.25)
     }
-    /// Button, text field and select-trigger radius.
+    /// Button, text field and select-trigger radius. A 24pt push button and
+    /// text field round at 6pt on macOS 26.6 (2026-12-21).
     pub fn button_radius() -> f32 {
-        Self::radius(1.0)
+        Self::radius(0.75)
     }
     /// Small control radius (chips, tags, steppers) — a size down from
     /// [`Self::button_radius`], for things that sit inside a control rather
-    /// than being one.
+    /// than being one. A 20pt small push button rounds at 5pt on macOS 26.6
+    /// (2026-12-21).
     pub fn control_radius() -> f32 {
-        Self::radius(0.75)
+        Self::radius(0.625)
     }
 
     /// A corner as a multiple of the branded base radius.

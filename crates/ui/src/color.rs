@@ -65,10 +65,11 @@ pub enum SystemColor {
     Purple,
     Pink,
     Brown,
+    Gray,
 }
 
 impl SystemColor {
-    /// Every one, red through brown.
+    /// The hues, red through brown: every one but [`Self::Gray`].
     pub const ALL: [Self; 12] = [
         Self::Red,
         Self::Orange,
@@ -82,6 +83,19 @@ impl SystemColor {
         Self::Purple,
         Self::Pink,
         Self::Brown,
+    ];
+
+    /// The accent colours macOS offers, in its order, Graphite as
+    /// [`Self::Gray`].
+    pub const ACCENTS: [Self; 8] = [
+        Self::Blue,
+        Self::Purple,
+        Self::Pink,
+        Self::Red,
+        Self::Orange,
+        Self::Yellow,
+        Self::Green,
+        Self::Gray,
     ];
 
     pub fn swatch(self) -> Swatch {
@@ -98,6 +112,7 @@ impl SystemColor {
             Self::Purple => ("Purple", 0xAF52DE, 0xBF5AF2),
             Self::Pink => ("Pink", 0xFF2D55, 0xFF375F),
             Self::Brown => ("Brown", 0xA2845E, 0xAC8E68),
+            Self::Gray => ("Graphite", 0x8E8E93, 0x8E8E93),
         };
         Swatch::new(name, gpui::rgb(light), gpui::rgb(dark))
     }
@@ -105,6 +120,15 @@ impl SystemColor {
     /// The value for `theme`'s appearance.
     pub fn resolve(self, theme: &Theme) -> Hsla {
         self.swatch().resolve(theme)
+    }
+
+    /// This colour as [`theme::Brand::accent`]: its light value's hue, or
+    /// none for [`Self::Gray`], macOS's Graphite.
+    pub fn accent(self) -> theme::Tint {
+        match self {
+            Self::Gray => theme::Tint::NONE,
+            _ => self.swatch().light.into(),
+        }
     }
 
     /// The name to store. Stable across releases; [`Self::from_name`] reads it
@@ -123,11 +147,15 @@ impl SystemColor {
             Self::Purple => "purple",
             Self::Pink => "pink",
             Self::Brown => "brown",
+            Self::Gray => "gray",
         }
     }
 
     pub fn from_name(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|color| color.name() == name)
+        Self::ALL
+            .into_iter()
+            .chain([Self::Gray])
+            .find(|color| color.name() == name)
     }
 }
 

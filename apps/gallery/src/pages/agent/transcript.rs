@@ -25,7 +25,7 @@ use gpui::{AnyElement, Context, Render, SharedString, Window, div, prelude::*, p
 use motion::Painter;
 use theme::{TextStyle, Theme, Typeset};
 use ui::{
-    icons, popover,
+    icons,
     scroll::{self, Axes, FollowState, ScrollbarState},
     widgets,
     widgets::{Layout, Status},
@@ -371,7 +371,7 @@ impl Render for Transcript {
                         .text_style(TextStyle::Subheadline)
                         .font_weight(gpui::FontWeight::MEDIUM)
                         .text_color(theme.text_faint)
-                        .child(SharedString::from(popover::tracked_upper(on)))
+                        .child(SharedString::from(*on))
                         .into_any_element(),
                 );
             }

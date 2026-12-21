@@ -1,5 +1,33 @@
 [
   {
+    "version": "0.3.3",
+    "date": "2026-12-21",
+    "summary": "Bezel builds on bezel-gpui 0.4.5, grouped forms, menus, dialogs and switches take macOS's measured metrics, and the accent defaults to the system blue.",
+    "new": [
+      "`browser::WebView::with_scheme(scheme)`: the host answers the page's requests for `scheme://host/path` URLs, each a `WebViewEvent::Request` carrying a `browser::Request`, answered with a `browser::Response`.",
+      "`TextField::disabled(bool)` and `set_disabled(bool, window, cx)`: a field that takes no focus, press or edit, its text drawn in the placeholder colour.",
+      "`Scaffolding::section_header(title, first)`: a grouped form's section header, and `widgets::SECTION_GAP`, the space between its sections.",
+      "`Scaffolding::row_slot()`: the leading slot of a card row, which `row_icon` is built on.",
+      "`SystemColor::ACCENTS`, macOS's accent colours in its order, `SystemColor::Gray` (Graphite) and `SystemColor::accent()`, the `Tint` each sets as the brand's accent.",
+      "`theme::SYSTEM_BLUE`, `impl From<Hsla> for Tint` and `color::hue_chroma(color)`.",
+      "`bezel` forwards gpui's `test-support`, `runtime-shaders`, `wayland` and `x11` features."
+    ],
+    "changed": [
+      "Breaking: removed `popover::tracked_upper`. A menu's section heading is its title as written.",
+      "Depends on `bezel-gpui` 0.4.5. On macOS a window takes files a drag promises, such as a screenshot's thumbnail, once their source has written them.",
+      "The brand's accent defaults to `SYSTEM_BLUE`, and applies to bezel's own palette alone; a theme family keeps its accent. Its chroma is fitted to sRGB at the accent's lightness.",
+      "A switch is 54×24 with a 32×20 knob inset 2, its track the accent when on, its knob white.",
+      "Buttons and text fields round at 6, small controls at 5.",
+      "Card rows: 36 tall, inset 10, with a 14 icon.",
+      "Menus: 5 above the first row and below the last, rows padded 4, separators 11 tall, section headings in the semibold subheadline.",
+      "Dialogs: 20 from the edges, the title 10 above the body, and the buttons in a footer bar under a hairline."
+    ],
+    "fixed": [
+      "A shape's text is centred in the shape.",
+      "A code fence's note stays under its code while the caret is in it, and selects and copies."
+    ]
+  },
+  {
     "version": "0.3.2",
     "date": "2026-12-17",
     "summary": "Bezel builds on bezel-gpui 0.4.1, the editor stops copying the whole document per edit, and the chart and blocks crates are gone.",

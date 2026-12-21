@@ -9,7 +9,7 @@ use gpui::{App, Global, Hsla};
 use crate::{Appearance, color, theme::Theme};
 
 /// A hue and how much of it, in oklch terms. `chroma: 0.0` is the shipped
-/// neutral, so [`Brand::default`] reproduces the built-in palette exactly.
+/// neutral.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 pub struct Tint {
     /// oklch hue, in degrees.
@@ -28,6 +28,18 @@ impl Tint {
         Self { hue, chroma }
     }
 }
+
+impl From<Hsla> for Tint {
+    /// `color`'s hue and chroma, without its lightness.
+    fn from(color: Hsla) -> Self {
+        let (hue, chroma) = color::hue_chroma(color);
+        Self { hue, chroma }
+    }
+}
+
+/// macOS's default accent: `NSColor.systemBlue`'s oklch hue and chroma in the
+/// light appearance (macOS 26.6, 2026-12-21).
+pub const SYSTEM_BLUE: Tint = Tint::new(254.1, 0.202);
 
 /// The greys a UI is built on, as oklch hue and chroma.
 ///
@@ -183,10 +195,11 @@ pub struct Brand {
     /// a token that carries a hue of its own keeps it, and translucent ink is
     /// left as it is.
     pub tint: Tint,
-    /// The emphasis hue. Left neutral, the accent follows [`Self::tint`] like
-    /// any other grey — which is what the shipped palette already is. Set, it
-    /// moves [`Theme::accent`] and [`Theme::accent_strong`], and
-    /// [`Theme::on_accent`] becomes whichever label holds on that plate.
+    /// The emphasis hue, macOS's accent colour: [`SYSTEM_BLUE`] by default.
+    /// [`Tint::NONE`] leaves the accent neutral, following [`Self::tint`] like
+    /// any other grey, as macOS's Graphite does. Otherwise it moves
+    /// [`Theme::accent`] and [`Theme::accent_strong`], and [`Theme::on_accent`]
+    /// becomes whichever label holds on that plate.
     pub accent: Tint,
     /// The base corner radius; every other corner is a ratio of it. See
     /// [`Theme::BASE_RADIUS`].
@@ -221,7 +234,7 @@ impl Default for Brand {
     fn default() -> Self {
         Self {
             tint: Tint::NONE,
-            accent: Tint::NONE,
+            accent: SYSTEM_BLUE,
             radius: Theme::BASE_RADIUS,
             vibrancy_alpha: Theme::VIBRANCY_ALPHA,
             content_opacity: Theme::CONTENT_OPACITY,
@@ -289,15 +302,17 @@ impl Brand {
             }
         }
 
-        if self.accent.chroma > 0.0 {
+        // A theme family carries its own accent, as it carries its own greys.
+        if theme.family.is_none() && self.accent.chroma > 0.0 {
             let light = theme.appearance == Appearance::Light;
             let (accent_l, plate_l) = if light {
                 (ACCENT_L.1, PLATE_L.1)
             } else {
                 (ACCENT_L.0, PLATE_L.0)
             };
-            theme.accent = color::oklch(accent_l, self.accent.chroma, self.accent.hue);
-            theme.accent_strong = color::oklch(plate_l, self.accent.chroma, self.accent.hue);
+            let fit = |l: f32| color::fit_chroma(l, self.accent.chroma, self.accent.hue);
+            theme.accent = color::oklch(accent_l, fit(accent_l), self.accent.hue);
+            theme.accent_strong = color::oklch(plate_l, fit(plate_l), self.accent.hue);
             // Whichever label the plate can actually hold. The shipped accent is
             // the maximum-contrast neutral, where the answer is always the
             // inverse; a chromatic plate at a yellow hue is bright enough that
