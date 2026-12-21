@@ -6,6 +6,7 @@
     "new": [
       "`browser::WebView::with_scheme(scheme)`: the host answers the page's requests for `scheme://host/path` URLs, each a `WebViewEvent::Request` carrying a `browser::Request`, answered with a `browser::Response`.",
       "`popover::DialogActions`: a dialog's buttons by the part each plays, a leading element, Cancel and the confirm, laid out as an alert's; `destructive()` draws the confirm as SwiftUI's `role: .destructive`. `popover::dialog_note`: a line of secondary text in a dialog.",
+      "`tabs::Label::close_trailing()`: the tab's `×` at its trailing edge on every platform.",
       "`TextField::disabled(bool)` and `set_disabled(bool, window, cx)`: a field that takes no focus, press or edit, its text drawn in the placeholder colour.",
       "`Scaffolding::section_header(title, first)`: a grouped form's section header, and `widgets::SECTION_GAP`, the space between its sections.",
       "`Scaffolding::row_slot()`: the leading slot of a card row, which `row_icon` is built on.",

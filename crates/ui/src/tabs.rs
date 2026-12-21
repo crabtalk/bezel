@@ -228,6 +228,7 @@ pub struct Label {
     badge: Option<SharedString>,
     mark: Option<Icon>,
     close: Option<AnyElement>,
+    close_trails: bool,
 }
 
 /// What stands before a tab's text.
@@ -282,6 +283,12 @@ impl Label {
     /// stays centred and never runs under it.
     pub fn with_close(mut self, close: impl IntoElement) -> Self {
         self.close = Some(close.into_any_element());
+        self
+    }
+
+    /// The `×` at the tab's trailing edge on every platform.
+    pub fn close_trailing(mut self) -> Self {
+        self.close_trails = true;
         self
     }
 }
@@ -391,6 +398,7 @@ pub fn tab(theme: &Theme, key: impl Into<SharedString>, label: Label, state: Sta
     let tint = state.tint(theme);
     let wash = theme.element_hover;
     let reserve = label.close.is_some().then_some(TAB_PAD + CLOSE_SIZE + 6.0);
+    let leads = CLOSE_LEADS && !label.close_trails;
     chip(theme, state)
         .id(ElementId::from(SharedString::from(format!("tab-{key}"))))
         .role(gpui::Role::Tab)
@@ -442,7 +450,7 @@ pub fn tab(theme: &Theme, key: impl Into<SharedString>, label: Label, state: Sta
                 .absolute()
                 .top_0()
                 .bottom_0()
-                .map(|edge| match CLOSE_LEADS {
+                .map(|edge| match leads {
                     true => edge.left(px(TAB_PAD)),
                     false => edge.right(px(TAB_PAD)),
                 })
