@@ -99,21 +99,16 @@ impl Doc {
         (p..was.len() - q, p..now.len() - q)
     }
 
-    /// Make each run of ordered items consecutive.
-    ///
-    /// Markdown honours only the *first* number in a list — `1.` followed by `9.`
-    /// renders as 1, 2. Two source lists that used different delimiters (`1.` then
-    /// `9)`) are separate lists, but a flat document has no list identity to
-    /// preserve, so they serialize as one and the second item's number would move
-    /// on the next read. Deciding it here means the document already holds what the
-    /// next parse would produce.
-    pub(crate) fn renumber(&mut self) {
-        // The number owed to the next ordered item at each indent level. A run
-        // survives blocks nested under it and ends at anything else.
-        let mut expected: Vec<Option<u64>> = Vec::new();
+    /// Each block's ordered list, named by the index of its first item, or
+    /// `None` for a block that is not an ordered item. A list at one indent
+    /// survives blocks nested under it and ends at anything else, and a
+    /// quote's edge ends it.
+    pub(crate) fn ordered_lists(&self) -> Vec<Option<usize>> {
+        let mut open: Vec<Option<usize>> = Vec::new();
+        let mut lists = Vec::with_capacity(self.blocks.len());
         let mut runs = Runs::default();
         let mut above: Option<Run> = None;
-        for block in &mut self.blocks {
+        for (ix, block) in self.blocks.iter().enumerate() {
             let indent = block.indent as usize;
             let run = runs.next(block.quote, block.indent);
             // A list on the other side of a quote's `>` is another list.
@@ -124,24 +119,44 @@ impl Doc {
                     .map(|run| run.level as usize)
                     .min();
                 if let Some(edge) = edge {
-                    expected.truncate(edge);
+                    open.truncate(edge);
                 }
             }
             above = run;
-            expected.truncate(indent + 1);
-            expected.resize(indent + 1, None);
+            open.truncate(indent + 1);
+            open.resize(indent + 1, None);
+            let list =
+                matches!(block.kind, BlockKind::Ordered { .. }).then(|| open[indent].unwrap_or(ix));
+            open[indent] = list;
+            lists.push(list);
+        }
+        lists
+    }
 
-            let BlockKind::Ordered { number, .. } = block.kind else {
-                expected[indent] = None;
+    /// Make each run of ordered items consecutive.
+    ///
+    /// Markdown honours only the *first* number in a list — `1.` followed by `9.`
+    /// renders as 1, 2. Two source lists that used different delimiters (`1.` then
+    /// `9)`) are separate lists, but a flat document has no list identity to
+    /// preserve, so they serialize as one and the second item's number would move
+    /// on the next read. Deciding it here means the document already holds what the
+    /// next parse would produce.
+    pub(crate) fn renumber(&mut self) {
+        // The number owed to the next item of each list, by its first item.
+        let mut owed = vec![0u64; self.blocks.len()];
+        for (ix, list) in self.ordered_lists().into_iter().enumerate() {
+            let (Some(first), &BlockKind::Ordered { number: held, .. }) =
+                (list, &self.blocks[ix].kind)
+            else {
                 continue;
             };
-            let owed = expected[indent].unwrap_or(number);
-            if owed != number
-                && let BlockKind::Ordered { number, .. } = &mut block.kind
+            let number = if first == ix { held } else { owed[first] };
+            if held != number
+                && let BlockKind::Ordered { number: slot, .. } = &mut self.blocks[ix].kind
             {
-                *number = owed;
+                *slot = number;
             }
-            expected[indent] = Some(owed.saturating_add(1));
+            owed[first] = number.saturating_add(1);
         }
     }
 

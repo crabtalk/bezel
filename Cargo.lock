@@ -611,7 +611,7 @@ checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
 
 [[package]]
 name = "bezel"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-agent",
  "bezel-gpui",
@@ -624,7 +624,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-agent"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-motion",
@@ -634,7 +634,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-browser"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "anyhow",
  "async-channel",
@@ -665,7 +665,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-canvas"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-editor",
  "bezel-gpui",
@@ -682,7 +682,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-editor"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-icons",
@@ -1151,7 +1151,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-icons"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "usvg",
@@ -1159,7 +1159,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-markdown"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-gpui-shared-string",
@@ -1177,7 +1177,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-mermaid"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "chrono",
  "indexmap 2.14.2",
@@ -1191,7 +1191,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-motion"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-theme",
@@ -1200,7 +1200,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-syntax"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-theme",
  "tree-sitter",
@@ -1219,7 +1219,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-terminal"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "alacritty_terminal",
  "bezel-gpui",
@@ -1232,7 +1232,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-theme"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "serde",
@@ -1244,7 +1244,7 @@ dependencies = [
 
 [[package]]
 name = "bezel-ui"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-icons",
@@ -1398,7 +1398,7 @@ dependencies = [
 
 [[package]]
 name = "browse"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-browser",
  "bezel-gpui",
@@ -3030,7 +3030,7 @@ dependencies = [
 
 [[package]]
 name = "gallery"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-agent",
  "bezel-browser",
@@ -3292,7 +3292,7 @@ checksum = "2304e00983f87ffb38b55b444b5e3b60a884b5d30c0fca7d82fe33449bbe55ea"
 
 [[package]]
 name = "hello"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel",
  "bezel-gpui",
@@ -5015,7 +5015,7 @@ dependencies = [
 
 [[package]]
 name = "parity"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-gpui-platform",
@@ -5196,7 +5196,7 @@ dependencies = [
 
 [[package]]
 name = "phone"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel",
  "bezel-browser",
@@ -6319,7 +6319,7 @@ checksum = "f8fadd59c855ef2080decdef8ff161eb6661b86933c9d82e5ba29dc602a55aba"
 
 [[package]]
 name = "showcase"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "anyhow",
  "bezel-gpui",
@@ -7810,7 +7810,7 @@ dependencies = [
 
 [[package]]
 name = "web"
-version = "0.3.3"
+version = "0.3.4"
 dependencies = [
  "bezel-gpui",
  "bezel-gpui-platform-web",

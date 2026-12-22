@@ -1,5 +1,14 @@
 [
   {
+    "version": "0.3.4",
+    "date": "2026-12-23",
+    "summary": "A web view lets a drag's drop through to what is behind it, and an ordered list's numbers fit their column from item 10 on.",
+    "fixed": [
+      "A drag released over a `browser::WebView` that takes input reaches the drop targets behind it; the page's hitbox no longer blocks the mouse while gpui carries a drag.",
+      "An ordered list's numbers sit right-aligned in a column as wide as the list's widest number, so `10.` and on no longer wrap their dot onto a line of their own."
+    ]
+  },
+  {
     "version": "0.3.3",
     "date": "2026-12-21",
     "summary": "Bezel builds on bezel-gpui 0.4.5, grouped forms, menus, dialogs and switches take macOS's measured metrics, and the accent defaults to the system blue.",

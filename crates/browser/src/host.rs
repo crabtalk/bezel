@@ -93,9 +93,11 @@ impl<S: Surface> Element for Host<S> {
         if takes_input && let Some(focus) = self.surface.focus() {
             window.set_focus_handle(focus, cx);
         }
+        // A gpui drag is released on whatever is under the page: a blocking
+        // hitbox leaves every drop target behind it un-hovered.
         let hitbox = window.insert_hitbox(
             bounds,
-            if takes_input {
+            if takes_input && !cx.has_active_drag() {
                 HitboxBehavior::BlockMouse
             } else {
                 HitboxBehavior::Normal
