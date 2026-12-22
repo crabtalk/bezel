@@ -695,6 +695,7 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
         })
         .collect();
     let runs = quote_runs(doc.blocks.iter().map(|block| (block.quote, block.indent)));
+    let widest = widest_numbers(doc);
 
     let Some(layouts) = layouts else {
         let mut column = div().flex().flex_col();
@@ -727,12 +728,13 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
                 comment,
                 jump: jump.as_ref(),
             };
-            let quote = Quote {
+            let standing = Standing {
                 run: runs[ix],
                 gap: gaps[ix],
+                widest: widest[ix],
             };
             column = column.child(
-                block_box(block, quote, overlay, &typography, &theme, window, cx).mt(gaps[ix]),
+                block_box(block, standing, overlay, &typography, &theme, window, cx).mt(gaps[ix]),
             );
         }
         return column.into_any_element();
@@ -742,7 +744,8 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
         .hashes(&doc.blocks)
         .into_iter()
         .zip(&runs)
-        .map(|(hash, run)| block_key(hash, *run, &typography, table_controls))
+        .zip(&widest)
+        .map(|((hash, run), widest)| block_key(hash, *run, *widest, &typography, table_controls))
         .collect();
     layouts.prune(&keys);
     let guesses: Vec<Guess> = doc
@@ -763,6 +766,7 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
     let owned = Owned {
         blocks: doc.blocks.clone(),
         runs,
+        widest,
         gaps: gaps.clone(),
         selection,
         caret_on,
@@ -824,13 +828,14 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
                 comment: owned.comment,
                 jump: owned.jump.as_ref(),
             };
-            let quote = Quote {
+            let standing = Standing {
                 run: owned.runs[ix],
                 gap: owned.gaps[ix],
+                widest: owned.widest[ix],
             };
             block_box(
                 &owned.blocks[ix],
-                quote,
+                standing,
                 overlay,
                 &owned.typography,
                 &owned.theme,
@@ -847,6 +852,7 @@ pub fn render_with(doc: &Doc, editing: Editing, window: &mut Window, cx: &mut Ap
 struct Owned {
     blocks: Vec<SharedBlock>,
     runs: Vec<Option<Run>>,
+    widest: Vec<Option<u64>>,
     gaps: Vec<Pixels>,
     selection: Option<Selection>,
     caret_on: bool,
@@ -872,12 +878,14 @@ struct Owned {
     theme: Theme,
 }
 
-/// Where a block stands in a blockquote, and the gap above it that a bar
-/// carried on from the block before has to cross.
+/// Where a block stands among its neighbours: in a blockquote, with the gap
+/// above it that a bar carried on from the block before has to cross, and in
+/// an ordered list, with that list's widest number.
 #[derive(Clone, Copy)]
-struct Quote {
+struct Standing {
     run: Option<Run>,
     gap: Pixels,
+    widest: Option<u64>,
 }
 
 /// The space between a blockquote's bar and the text inside it.
@@ -888,7 +896,7 @@ const QUOTE_BAR: f32 = 2.0;
 /// block itself.
 fn block_box(
     block: &Block,
-    quote: Quote,
+    standing: Standing,
     overlay: Overlay,
     typography: &Typography,
     theme: &Theme,
@@ -931,8 +939,16 @@ fn block_box(
                 })
                 .child(quoted(
                     block,
-                    quote,
-                    block_element(block, overlay, typography, theme, window, cx),
+                    standing,
+                    block_element(
+                        block,
+                        standing.widest,
+                        overlay,
+                        typography,
+                        theme,
+                        window,
+                        cx,
+                    ),
                     typography,
                     theme,
                 )),
@@ -946,7 +962,7 @@ fn block_box(
 /// the block before it, so a run shows one unbroken bar.
 fn quoted(
     block: &Block,
-    quote: Quote,
+    quote: Standing,
     element: AnyElement,
     typography: &Typography,
     theme: &Theme,
@@ -986,12 +1002,20 @@ fn quoted(
         .into_any_element()
 }
 
-/// What a block's height is cached under: its content and the type it is set
-/// in, so an edit elsewhere that shifts its index keeps the height.
-fn block_key(block: u64, run: Option<Run>, typography: &Typography, table_controls: bool) -> u64 {
+/// What a block's height is cached under: its content, its list's widest
+/// number and the type it is set in, so an edit elsewhere that shifts its
+/// index keeps the height.
+fn block_key(
+    block: u64,
+    run: Option<Run>,
+    widest: Option<u64>,
+    typography: &Typography,
+    table_controls: bool,
+) -> u64 {
     let mut hasher = DefaultHasher::new();
     table_controls.hash(&mut hasher);
     block.hash(&mut hasher);
+    widest.hash(&mut hasher);
     run.map(|run| run.first).hash(&mut hasher);
     typography.body.size().to_bits().hash(&mut hasher);
     typography.body.line_height().to_bits().hash(&mut hasher);
@@ -1070,6 +1094,7 @@ fn tight(previous: &Block, next: &Block) -> bool {
 
 fn block_element(
     block: &Block,
+    widest: Option<u64>,
     overlay: Overlay,
     typography: &Typography,
     theme: &Theme,
@@ -1103,14 +1128,7 @@ fn block_element(
             marker_row(disc(typography, theme), text, body, typography, theme, cx)
         }
         BlockKind::Ordered { number, text } => marker_row(
-            div()
-                .flex_none()
-                .w(px(MARKER_WIDTH))
-                .text_size(px(typography.body.size()))
-                .line_height(px(typography.body.line_height()))
-                .text_color(theme.text_muted)
-                .child(SharedString::from(format!("{number}.")))
-                .into_any_element(),
+            ordinal(*number, widest, typography, theme, window),
             text,
             body,
             typography,
@@ -1233,6 +1251,60 @@ fn block_element(
             .bg(theme.border)
             .into_any_element(),
     }
+}
+
+/// An ordered item's number, right-aligned in a column as wide as its list's
+/// longest number set in zeros, and never narrower than the other markers'.
+fn ordinal(
+    number: u64,
+    widest: Option<u64>,
+    typography: &Typography,
+    theme: &Theme,
+    window: &Window,
+) -> AnyElement {
+    let size = px(typography.body.size());
+    let digits = widest.unwrap_or(number).max(number).to_string().len();
+    let widest = SharedString::from(format!("{}.", "0".repeat(digits)));
+    let run = TextRun {
+        len: widest.len(),
+        font: font(theme.font_body.clone()),
+        color: theme.text_muted,
+        background_color: None,
+        underline: None,
+        strikethrough: None,
+    };
+    let width = window
+        .text_system()
+        .shape_line(widest, size, &[run], None)
+        .width
+        .ceil();
+    div()
+        .flex_none()
+        .w(width.max(px(MARKER_WIDTH)))
+        .flex()
+        .justify_end()
+        .whitespace_nowrap()
+        .text_size(size)
+        .line_height(px(typography.body.line_height()))
+        .text_color(theme.text_muted)
+        .child(SharedString::from(format!("{number}.")))
+        .into_any_element()
+}
+
+/// The widest number of each block's ordered list, `None` for a block that is
+/// not an ordered item.
+fn widest_numbers(doc: &Doc) -> Vec<Option<u64>> {
+    let lists = doc.ordered_lists();
+    let mut widest = vec![0u64; lists.len()];
+    for (ix, list) in lists.iter().enumerate() {
+        if let (Some(first), BlockKind::Ordered { number, .. }) = (list, &doc.blocks[ix].kind) {
+            widest[*first] = widest[*first].max(*number);
+        }
+    }
+    lists
+        .into_iter()
+        .map(|list| list.map(|first| widest[first]))
+        .collect()
 }
 
 /// A real 5px disc rather than the "•" glyph, which reads too small at body size.
