@@ -140,6 +140,7 @@ impl Editor {
             _ => return None,
         };
         let cell = self.layouts.cell_bounds(drag.block, part)?;
+        let view = self.layouts.table_view(drag.block)?;
         let mark = div()
             .absolute()
             .bg(theme.drop_line)
@@ -152,7 +153,11 @@ impl Editor {
                     .w(table.size.width - lane * 2.0)
                     .h(gpui::px(1.0)),
                 Line::Column(_) => mark
-                    .left(if after { cell.right() } else { cell.left() } - self.origin.x)
+                    .left(
+                        if after { cell.right() } else { cell.left() }
+                            .clamp(view.left(), view.right())
+                            - self.origin.x,
+                    )
                     .top(table.top() - self.origin.y + lane)
                     .w(gpui::px(1.0))
                     .h(table.size.height - lane * 2.0),

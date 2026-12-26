@@ -43,6 +43,8 @@ pub(super) struct Frames {
     checkboxes: Vec<(usize, Bounds<Pixels>)>,
     /// A table cell's box, padding included.
     cells: Vec<(usize, Part, Bounds<Pixels>)>,
+    /// Each table's sideways scroller.
+    tables: Vec<(usize, gpui::ScrollHandle)>,
     /// Kept across frames: [`Self::clear`] leaves it.
     heights: Heights,
     /// Kept across frames until the column has shown it.
@@ -52,6 +54,15 @@ pub(super) struct Frames {
     /// Each block as [`BlockLayouts::hashes`] last hashed it, and its hash.
     /// Kept across frames: [`Self::clear`] leaves it.
     hashes: Vec<(SharedBlock, u64)>,
+}
+
+impl Frames {
+    fn table_view(&self, ix: usize) -> Option<Bounds<Pixels>> {
+        self.tables
+            .iter()
+            .find(|(block, _)| *block == ix)
+            .map(|(_, scroll)| scroll.bounds())
+    }
 }
 
 /// Where the column put each of its items, built or not.
@@ -406,6 +417,46 @@ impl BlockLayouts {
             .map(|(_, bounds)| *bounds)
     }
 
+    /// The part of the window table `ix` shows its cells in. Cells scrolled
+    /// out of it keep bounds outside it.
+    pub fn table_view(&self, ix: usize) -> Option<Bounds<Pixels>> {
+        self.0.borrow().table_view(ix)
+    }
+
+    /// Scroll a table sideways, by the least that shows the cell `at` is in,
+    /// or `at` itself where the cell is wider than the table's view. Answers
+    /// whether it moved.
+    pub fn scroll_to_cell(&self, at: Cursor) -> bool {
+        let Some(cell) = self.cell_bounds(at.block, at.part) else {
+            return false;
+        };
+        let caret = self.position(at, Affinity::Downstream);
+        let frames = self.0.borrow();
+        let Some((_, scroll)) = frames.tables.iter().find(|(ix, _)| *ix == at.block) else {
+            return false;
+        };
+        let view = scroll.bounds();
+        let (left, right) = match caret {
+            Some((caret, _)) if cell.size.width > view.size.width => (caret.x, caret.x),
+            _ => (cell.left(), cell.right()),
+        };
+        let offset = scroll.offset();
+        let by = if left < view.left() {
+            view.left() - left
+        } else if right > view.right() {
+            view.right() - right
+        } else {
+            return false;
+        };
+        let x = (offset.x + by).clamp(-scroll.max_offset().x, px(0.0));
+        // Cells land on device pixels, so an exact target can be missed.
+        if (x - offset.x).abs() < px(0.5) {
+            return false;
+        }
+        scroll.set_offset(point(x, offset.y));
+        true
+    }
+
     /// Where a table cell painted, padding included.
     pub fn cell_bounds(&self, ix: usize, part: Part) -> Option<Bounds<Pixels>> {
         self.0
@@ -418,11 +469,16 @@ impl BlockLayouts {
 
     /// The table cell under `point`: its block and part.
     pub fn cell_at(&self, point: Point<Pixels>) -> Option<(usize, Part)> {
-        self.0
-            .borrow()
+        let frames = self.0.borrow();
+        frames
             .cells
             .iter()
-            .find(|(_, _, bounds)| bounds.contains(&point))
+            .find(|(block, _, bounds)| {
+                bounds.contains(&point)
+                    && frames
+                        .table_view(*block)
+                        .is_none_or(|view| view.contains(&point))
+            })
             .map(|(block, part, _)| (*block, *part))
     }
 
@@ -505,6 +561,10 @@ impl BlockLayouts {
 
     pub(super) fn record_checkbox(&self, ix: usize, bounds: Bounds<Pixels>) {
         self.0.borrow_mut().checkboxes.push((ix, bounds));
+    }
+
+    pub(super) fn record_table(&self, ix: usize, scroll: gpui::ScrollHandle) {
+        self.0.borrow_mut().tables.push((ix, scroll));
     }
 
     pub(super) fn record_cell(&self, ix: usize, part: Part, bounds: Bounds<Pixels>) {
@@ -620,6 +680,7 @@ impl BlockLayouts {
         frames.painted.clear();
         frames.checkboxes.clear();
         frames.cells.clear();
+        frames.tables.clear();
     }
 }
 

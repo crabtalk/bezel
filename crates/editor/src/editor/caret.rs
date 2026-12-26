@@ -34,6 +34,10 @@ impl Editor {
         let Some(reveal) = self.reveal else {
             return;
         };
+        let sideways = self.layouts.scroll_to_cell(self.selection.head);
+        if sideways {
+            window.request_animation_frame();
+        }
         let Some(scroll) = self.scroll.clone() else {
             self.reveal = None;
             return;
@@ -71,7 +75,7 @@ impl Editor {
         if y != offset.y {
             scroll.set_offset(gpui::point(offset.x, y));
             window.request_animation_frame();
-        } else {
+        } else if !sideways {
             self.reveal = None;
         }
     }
