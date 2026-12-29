@@ -2,7 +2,8 @@
 //! all is answered by pressing where it floats.
 
 use gpui::{Context, Render, TestAppContext, VisualTestContext, Window, div, prelude::*, px, size};
-use markdown::{BlockLayouts, CopyButton, Doc, Editing, parse, render_with};
+use markdown::{AppExt as _, BlockLayouts, CopyButton, Doc, Editing, parse, render_with};
+use std::sync::Mutex;
 
 const WIDTH: f32 = 320.0;
 const HEIGHT: f32 = 400.0;
@@ -83,5 +84,47 @@ fn a_hidden_button_is_not_there(cx: &mut TestAppContext) {
         cx.read_from_clipboard().and_then(|item| item.text()),
         Some("untouched".to_string()),
         "the press landed on the band"
+    );
+}
+
+/// What the highlighter below was given, in order.
+static HIGHLIGHTED: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+#[gpui::test]
+fn an_edited_fence_is_highlighted_after_the_frame(cx: &mut TestAppContext) {
+    let given = || HIGHLIGHTED.lock().unwrap().clone();
+    cx.update(|cx| {
+        cx.set_highlighter(
+            |_, code| {
+                HIGHLIGHTED.lock().unwrap().push(code.to_owned());
+                Some(vec![(0..code.len(), theme::HighlightKind::Keyword)])
+            },
+            ["rust"],
+        )
+    });
+    let (page, mut visual) = open(CopyButton::Shown, cx);
+    assert_eq!(given(), ["let a = 1;"]);
+
+    // Two edits, each drawn, before any background work runs.
+    for code in ["let a = 1;\nlet b", "let a = 1;\nlet b = 2;"] {
+        page.update(&mut visual, |page, cx| {
+            page.doc = parse(&format!("```rust\n{code}\n```"));
+            cx.notify();
+        });
+        visual.update(|window, cx| {
+            let _ = window.draw(cx);
+        });
+        assert_eq!(given().len(), 1, "highlighted while drawing");
+    }
+    visual.run_until_parked();
+    assert_eq!(given().last().unwrap(), "let a = 1;\nlet b = 2;");
+
+    let settled = given().len();
+    visual.update(|window, _| window.refresh());
+    visual.run_until_parked();
+    assert_eq!(
+        given().len(),
+        settled,
+        "the same code was highlighted again"
     );
 }

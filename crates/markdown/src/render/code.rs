@@ -1,7 +1,8 @@
 //! Code blocks.
 
 use super::*;
-use ui::input::overdraw::Layers;
+use gpui::{Context, Task};
+use ui::input::{Edit, overdraw::Layers};
 
 /// The shaped lines of a fence, the canvas that paints the selection and the
 /// annotations under them, and the one that paints the caret over them.
@@ -74,12 +75,86 @@ pub(super) fn code_lines(
 /// A highlighted byte range of a text.
 pub(super) type Span = (Range<usize>, theme::HighlightKind);
 
-/// A fence's spans, kept across frames, and the hash of the language, code and
-/// highlighter generation they were found for.
+/// `code`'s spans in `language`. Markdown is the one language this crate
+/// colours on its own, where no highlighter does.
+pub(super) fn highlight(
+    highlighter: Option<crate::Highlighter>,
+    language: Option<&str>,
+    code: &str,
+) -> Option<Vec<Span>> {
+    let language = language?;
+    highlighter
+        .and_then(|highlighter| highlighter(language, code))
+        .or_else(|| crate::source::is_markdown(language).then(|| crate::source::spans(code)))
+}
+
+/// A fence's spans, kept across frames.
+///
+/// Code seen for the first time is highlighted in place. An edit to it is
+/// highlighted on the background executor, one job at a time, and until that
+/// lands the spans from before it stand, with none over the bytes it replaced.
 #[derive(Default)]
 struct FenceSpans {
+    code: Arc<str>,
+    /// The hash of the language, code and highlighter generation last painted.
+    painted: Option<u64>,
+    /// The one the last highlighting was of.
     found_for: Option<u64>,
     spans: Option<Highlights>,
+    job: Option<Task<()>>,
+}
+
+impl FenceSpans {
+    fn paint(
+        &mut self,
+        language: Option<&str>,
+        code: &str,
+        cx: &mut Context<Self>,
+    ) -> Option<Highlights> {
+        let mut hasher = DefaultHasher::new();
+        (language, code, crate::fence::highlight::generation(cx)).hash(&mut hasher);
+        let key = hasher.finish();
+        if self.painted != Some(key) {
+            let edit = Edit::between(&self.code, code);
+            // Fences are held by index, so one edited out of recognition is
+            // another fence.
+            let kept = self.code.len() - (edit.old_end - edit.start);
+            if self.painted.is_none() || kept * 2 < self.code.len() {
+                let highlighter = crate::fence::highlight::installed(cx);
+                self.spans = highlight(highlighter, language, code).map(Highlights::from);
+                self.found_for = Some(key);
+                self.job = None;
+            } else {
+                self.spans = self.spans.as_ref().map(|spans| spans.carried(edit));
+            }
+            self.code = code.into();
+            self.painted = Some(key);
+        }
+        if self.found_for != Some(key) && self.job.is_none() {
+            self.job = Some(self.find(key, language, cx));
+        }
+        self.spans.clone()
+    }
+
+    fn find(&self, key: u64, language: Option<&str>, cx: &mut Context<Self>) -> Task<()> {
+        let highlighter = crate::fence::highlight::installed(cx);
+        let (language, code) = (language.map(str::to_owned), self.code.clone());
+        cx.spawn(async move |held, cx| {
+            let job = code.clone();
+            let found = cx
+                .background_executor()
+                .spawn(async move { highlight(highlighter, language.as_deref(), &job) })
+                .await;
+            held.update(cx, |held, cx| {
+                let since = Edit::between(&code, &held.code);
+                held.spans = found.map(|spans| Highlights::from(spans).carried(since));
+                held.found_for = Some(key);
+                held.job = None;
+                cx.notify();
+            })
+            .ok();
+        })
+    }
 }
 
 #[derive(Clone)]
@@ -102,10 +177,7 @@ impl From<Vec<Span>> for Highlights {
 }
 
 impl Highlights {
-    /// The spans of fence `ix`, holding `code` in `language`: found again only
-    /// when the code, the language or the installed highlighter has changed
-    /// since the last frame that painted it. Markdown is the one language this
-    /// crate colours on its own, where no highlighter does.
+    /// The spans of fence `ix`, holding `code` in `language`.
     fn fence(
         ix: usize,
         language: Option<&str>,
@@ -113,26 +185,27 @@ impl Highlights {
         window: &mut Window,
         cx: &mut App,
     ) -> Option<Self> {
-        let mut hasher = DefaultHasher::new();
-        (language, code, crate::fence::highlight::generation(cx)).hash(&mut hasher);
-        let key = hasher.finish();
-        let held = window.use_keyed_state(("md-fence-spans", ix), cx, |_, _| FenceSpans::default());
-        let found = held.read(cx);
-        if found.found_for == Some(key) {
-            return found.spans.clone();
+        window
+            .use_keyed_state(("md-fence-spans", ix), cx, |_, _| FenceSpans::default())
+            .update(cx, |held, cx| held.paint(language, code, cx))
+    }
+
+    /// These spans in the text `edit` leaves, with none over what it put in.
+    pub(super) fn carried(&self, edit: Edit) -> Self {
+        let shift = |at: usize| at - edit.old_end + edit.new_end;
+        let mut kept = Vec::with_capacity(self.spans.len());
+        for (range, kind) in self.spans.iter() {
+            if range.start < edit.start {
+                kept.push((range.start..range.end.min(edit.start), *kind));
+            }
+            if range.end > edit.old_end {
+                kept.push((
+                    shift(range.start.max(edit.old_end))..shift(range.end),
+                    *kind,
+                ));
+            }
         }
-        let spans = crate::fence::highlight::spans(cx, language, code)
-            .or_else(|| {
-                language
-                    .filter(|language| crate::source::is_markdown(language))
-                    .map(|_| crate::source::spans(code))
-            })
-            .map(Highlights::from);
-        held.update(cx, |held, _| {
-            held.found_for = Some(key);
-            held.spans = spans.clone();
-        });
-        spans
+        kept.into()
     }
 
     fn within(&self, start: usize, end: usize) -> impl Iterator<Item = &Span> {
