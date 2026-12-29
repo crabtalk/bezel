@@ -4,6 +4,7 @@ use gpui::{
     AnyElement, App, Empty, FocusHandle, IntoElement, ListAlignment, ListOffset, ListState,
     MouseButton, Pixels, RenderOnce, Window, prelude::*, px,
 };
+use motion::Painter;
 use std::{
     cell::{Cell, RefCell},
     ops::Range,
@@ -178,11 +179,12 @@ struct Scrollbar {
 }
 
 impl RenderOnce for Scrollbar {
-    fn render(self, _: &mut Window, cx: &mut App) -> impl IntoElement {
+    fn render(self, window: &mut Window, cx: &mut App) -> impl IntoElement {
         let mode = cx.scrollbar_visibility();
         if mode == crate::scroll::Visibility::Never {
             return Empty.into_any_element();
         }
+        let painter = Painter::from(window.current_view());
         let always = mode == crate::scroll::Visibility::Always || cx.reduce_motion();
         let viewport = self.state.viewport_bounds().size.height;
         let max = self.state.max_offset_for_scrollbar().y;
@@ -214,14 +216,14 @@ impl RenderOnce for Scrollbar {
                 px((crate::scroll::TRACK - crate::scroll::THUMB) * 0.5),
                 self.grab.get().is_some(),
             )
-            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+            .on_mouse_down(MouseButton::Left, move |event, _, cx| {
                 down_state.scrollbar_drag_started();
                 down_grab.set(Some((
                     event.position.y,
                     down_state.scroll_px_offset_for_scrollbar().y,
                 )));
                 cx.stop_propagation();
-                window.refresh();
+                painter.notify(cx);
             });
             if always {
                 return thumb.into_any_element();
@@ -234,8 +236,8 @@ impl RenderOnce for Scrollbar {
         });
 
         let activity = self.activity.clone();
-        let state = self.state.clone();
-        let grab = self.grab.clone();
+        let (moved_state, up_state) = (self.state.clone(), self.state);
+        let (held, moved_grab, up_grab) = (self.grab.clone(), self.grab.clone(), self.grab);
         let strip = gpui::div()
             .id(("list-track", self.id))
             .absolute()
@@ -243,11 +245,11 @@ impl RenderOnce for Scrollbar {
             .top_0()
             .bottom(self.end_inset)
             .w(px(crate::scroll::TRACK));
-        crate::scroll::hover_track(strip, self.hover, move |window, _| {
+        crate::scroll::hover_track(strip, self.hover, move |_, cx| {
             let mut held = activity.get();
             held.generation += 1;
             activity.set(held);
-            window.refresh();
+            painter.notify(cx);
         })
         .children(thumb)
         .child(
@@ -260,38 +262,30 @@ impl RenderOnce for Scrollbar {
                         window.request_animation_frame();
                     }
                 },
-                move |_, _, window, _| {
-                    // Window-wide, because a drag leaves the strip and a
-                    // release can land anywhere: a grab left set would make
-                    // the next press continue the last gesture.
-                    let moved_state = state.clone();
-                    let moved_grab = grab.clone();
-                    window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, window, _| {
-                        if phase == gpui::DispatchPhase::Bubble
-                            && let Some((start, offset)) = moved_grab.get()
-                            && travel > px(0.)
-                        {
-                            moved_state.set_offset_from_scrollbar(gpui::point(
-                                px(0.),
-                                (offset - (event.position.y - start) / travel * max)
-                                    .clamp(-max, px(0.)),
-                            ));
-                            window.refresh();
-                        }
-                    });
-                    let up_state = state.clone();
-                    let up_grab = grab.clone();
-                    window.on_mouse_event(move |event: &gpui::MouseUpEvent, _, window, _| {
-                        if event.button == MouseButton::Left && up_grab.take().is_some() {
-                            up_state.scrollbar_drag_ended();
-                            window.refresh();
-                        }
-                    });
-                },
+                |_, _, _, _| {},
             )
             .absolute()
             .size_full(),
         )
+        .child(crate::scroll::follow_thumb(
+            move || held.get().is_some(),
+            move |position, _, cx| {
+                if let Some((start, offset)) = moved_grab.get()
+                    && travel > px(0.)
+                {
+                    moved_state.set_offset_from_scrollbar(gpui::point(
+                        px(0.),
+                        (offset - (position.y - start) / travel * max).clamp(-max, px(0.)),
+                    ));
+                    painter.notify(cx);
+                }
+            },
+            move |cx| {
+                up_grab.set(None);
+                up_state.scrollbar_drag_ended();
+                painter.notify(cx);
+            },
+        ))
         .into_any_element()
     }
 }
