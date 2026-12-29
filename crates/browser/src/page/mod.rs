@@ -470,12 +470,12 @@ impl Page {
         platform::pdf(view, width, height, done);
     }
 
-    pub(crate) fn snapshot(&self, done: SnapshotDone) {
+    pub(crate) fn snapshot(&self, width: Option<u32>, done: SnapshotDone) {
         let Some(view) = self.built() else {
             done(Err("page has not rendered".into()));
             return;
         };
-        platform::capture(view, move |image| {
+        platform::capture(view, width, move |image| {
             done(image.ok_or_else(|| "WebKit snapshot unavailable".into()))
         });
     }
@@ -486,7 +486,7 @@ impl Page {
             return false;
         };
         let reports = self.reports.clone();
-        platform::capture(view, move |still| {
+        platform::capture(view, None, move |still| {
             let _ = reports.try_send(Report::Still(still));
         })
     }

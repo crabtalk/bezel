@@ -779,7 +779,7 @@ impl Page {
         }
     }
 
-    pub(crate) fn snapshot(&self, done: crate::page::SnapshotDone) {
+    pub(crate) fn snapshot(&self, _width: Option<u32>, done: crate::page::SnapshotDone) {
         let hosted = self.platform.hosted.borrow();
         if let Some(capture) = hosted.as_ref().and_then(|hosted| hosted.capture.as_ref()) {
             capture.snapshot(done, &self.platform.background);

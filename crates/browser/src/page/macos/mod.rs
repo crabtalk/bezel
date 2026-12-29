@@ -210,15 +210,18 @@ pub(super) fn pdf(view: &wry::WebView, width: f64, height: f64, done: crate::pag
     }
 }
 
-/// Takes a still of the page's visible rect, at the backing scale. `done`
-/// runs on the main thread.
+/// Takes a still of the page's visible rect, `width` device pixels wide or at
+/// the backing scale. `done` runs on the main thread.
 pub(super) fn capture(
     view: &wry::WebView,
+    width: Option<u32>,
     done: impl FnOnce(Option<Arc<RenderImage>>) + 'static,
 ) -> bool {
     use block2::RcBlock;
+    use objc2::MainThreadMarker;
     use objc2_app_kit::NSImage;
-    use objc2_foundation::NSError;
+    use objc2_foundation::{NSError, NSNumber};
+    use objc2_web_kit::WKSnapshotConfiguration;
 
     let done = Cell::new(Some(done));
     let block = RcBlock::new(move |picture: *mut NSImage, _: *mut NSError| {
@@ -228,11 +231,20 @@ pub(super) fn capture(
             done(still);
         }
     });
-    // SAFETY: called on the main thread. No configuration takes the visible
-    // rect.
+    let page = view.webview();
+    let configuration = width.and_then(|width| {
+        // WebKit takes the width in points, of the window the page is in.
+        let scale = page.window()?.backingScaleFactor();
+        // SAFETY: called on the main thread, as the marker checks.
+        let configuration = unsafe { WKSnapshotConfiguration::new(MainThreadMarker::new()?) };
+        let points = NSNumber::new_f64(f64::from(width) / scale);
+        unsafe { configuration.setSnapshotWidth(Some(&points)) };
+        Some(configuration)
+    });
+    // SAFETY: called on the main thread. No rect in the configuration, or no
+    // configuration, takes the visible one.
     unsafe {
-        view.webview()
-            .takeSnapshotWithConfiguration_completionHandler(None, &block);
+        page.takeSnapshotWithConfiguration_completionHandler(configuration.as_deref(), &block);
     }
     true
 }

@@ -382,6 +382,26 @@ impl WebView {
     /// Copies the current page viewport into an owned BGRA image.
     /// Loading, failed and unrendered pages return an error.
     pub fn snapshot(&self, cx: &App) -> Task<Result<Arc<RenderImage>, String>> {
+        self.capture(None, cx)
+    }
+
+    /// [`Self::snapshot`] at `width` device pixels, whatever the window's
+    /// scale, its height in proportion. On macOS the engine draws it at that
+    /// size, which costs less than a snapshot at a higher scale; on Windows
+    /// the viewport's image is resized.
+    pub fn snapshot_at(&self, width: u32, cx: &App) -> Task<Result<Arc<RenderImage>, String>> {
+        let image = self.capture(Some(width), cx);
+        let executor = cx.background_executor().clone();
+        cx.foreground_executor().spawn(async move {
+            let image = image.await?;
+            if image.size(0).width.0 as u32 == width {
+                return Ok(image);
+            }
+            executor.spawn(async move { resized(&image, width) }).await
+        })
+    }
+
+    fn capture(&self, width: Option<u32>, cx: &App) -> Task<Result<Arc<RenderImage>, String>> {
         if self.loading || self.error.is_some() {
             return Task::ready(Err(self
                 .error
@@ -390,9 +410,12 @@ impl WebView {
         }
         let (answer, answered) = async_channel::bounded(1);
         let timer = answer.clone();
-        self.page.snapshot(Box::new(move |image| {
-            let _ = answer.try_send(image);
-        }));
+        self.page.snapshot(
+            width,
+            Box::new(move |image| {
+                let _ = answer.try_send(image);
+            }),
+        );
         let expired = cx.background_executor().timer(Duration::from_secs(10));
         cx.foreground_executor()
             .spawn(async move {
@@ -784,4 +807,22 @@ fn bind_edits(cx: &mut App) {
             context,
         ),
     ]);
+}
+
+/// `image` scaled to `width`, its channels in the order they were.
+fn resized(image: &RenderImage, width: u32) -> Result<Arc<RenderImage>, String> {
+    let size = image.size(0);
+    let (from, tall) = (size.width.0 as u32, size.height.0 as u32);
+    let source = image
+        .as_bytes(0)
+        .and_then(|bytes| image::RgbaImage::from_raw(from, tall, bytes.to_vec()))
+        .ok_or("invalid snapshot dimensions")?;
+    let height = (f64::from(tall) * f64::from(width) / f64::from(from)).round() as u32;
+    let scaled = image::imageops::resize(
+        &source,
+        width.max(1),
+        height.max(1),
+        image::imageops::FilterType::Triangle,
+    );
+    Ok(Arc::new(RenderImage::new([image::Frame::new(scaled)])))
 }

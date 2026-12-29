@@ -31,6 +31,8 @@ const GLYPH: f32 = 13.0;
 
 /// A segment's glyph, over its label.
 const SEGMENT_GLYPH: f32 = 16.0;
+/// Between the longest label and a row's trailing text, past the row's own gap.
+const TRAILING_GAP: f32 = 12.0;
 
 /// How many rows a searchable submenu shows before it scrolls.
 const SEARCH_ROWS: f32 = 10.0;
@@ -199,6 +201,8 @@ pub enum Item {
         /// own would be documenting a lie, which is what
         /// [`Item::with_shortcut`] fills this from the keymap to avoid.
         keystroke: Option<SharedString>,
+        /// Plain text at the row's right edge — see [`Item::with_trailing`].
+        trailing: Option<SharedString>,
         /// The choice the menu is currently on, marked with a trailing check.
         checked: bool,
         enabled: bool,
@@ -263,6 +267,7 @@ impl Item {
             icon: None,
             indent: 0,
             keystroke: None,
+            trailing: None,
             checked: false,
             enabled: true,
             pinned: false,
@@ -377,6 +382,17 @@ impl Item {
         } = &mut self
         {
             *slot = Some(keystroke.into());
+        }
+        self
+    }
+
+    /// Muted text at the row's right edge, in the label's size and past its
+    /// check, so it lines up down the menu whichever row is checked. The panel
+    /// widens to hold it beside the label. No-ops on anything but an action
+    /// row.
+    pub fn with_trailing(mut self, text: impl Into<SharedString>) -> Self {
+        if let Item::Action { trailing: slot, .. } = &mut self {
+            *slot = Some(text.into());
         }
         self
     }
@@ -1062,13 +1078,29 @@ impl<V: 'static> Tree<V> {
                 )
                 .map(|row| match item {
                     Item::Action {
-                        keystroke, checked, ..
+                        keystroke,
+                        trailing,
+                        checked,
+                        ..
                     } => row
                         .when(*checked, |row| {
                             row.child(
                                 icons::icon(icons::glyph::Check)
                                     .size(px(GLYPH))
                                     .text_color(theme.text),
+                            )
+                        })
+                        .when_some(trailing.clone(), |row, text| {
+                            row.child(
+                                div()
+                                    .flex_none()
+                                    .pl(px(TRAILING_GAP))
+                                    .text_color(if enabled {
+                                        theme.text_muted
+                                    } else {
+                                        theme.text_faint.opacity(0.5)
+                                    })
+                                    .child(text),
                             )
                         })
                         .when_some(keystroke.clone(), |row, keystroke| {
