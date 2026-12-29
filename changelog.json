@@ -1,5 +1,25 @@
 [
   {
+    "version": "0.3.5",
+    "date": "2026-12-29",
+    "summary": "A dragged scrollbar redraws its own view alone, code is highlighted in the background as it is edited, Markdown pictures hold a bounded amount of memory, and a wide table scrolls before its columns crush.",
+    "new": [
+      "`markdown::BlockLayouts::table_view(ix)`: the part of the window a table shows its cells in.",
+      "An empty header cell says `Column` while the caret is in it."
+    ],
+    "changed": [
+      "Breaking: removed `scroll::ScrollbarDrag`. A scrollbar follows the pointer itself, and a move redraws the view the bar is in rather than the window.",
+      "An edited code block is highlighted on the background executor, its colours standing until that lands. A `markdown::Highlighter` is called on background threads as well as the one that paints.",
+      "`syntax::session::with` takes a session from a pool every thread shares, so a grammar is compiled once rather than once per thread.",
+      "The pictures Markdown has drawn hold up to 128 MB, those painted longest ago let go first.",
+      "A caret holds still in a window that is not active.",
+      "`terminal` builds `image` without AVIF."
+    ],
+    "fixed": [
+      "A table's columns wrap down to 200 wide and then the table scrolls sideways, following the caret; they were crushed to 96."
+    ]
+  },
+  {
     "version": "0.3.4",
     "date": "2026-12-23",
     "summary": "A web view lets a drag's drop through to what is behind it, and an ordered list's numbers fit their column from item 10 on.",
