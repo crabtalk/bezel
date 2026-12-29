@@ -162,6 +162,10 @@ pub(crate) struct Page {
     /// Where the page last sat; `None` before the first paint and while parked.
     pub(crate) placed: Cell<Option<Bounds<Pixels>>>,
     pub(crate) presentation: Cell<Option<Presentation>>,
+    /// Whether the page is laid out in a window of its own that is never on
+    /// screen; see [`crate::WebView::set_offscreen`].
+    #[cfg(target_os = "macos")]
+    offscreen: Cell<bool>,
     /// The window the page is in; `None` before the first paint.
     window: Cell<Option<AnyWindowHandle>>,
     owner: Cell<u64>,
@@ -203,6 +207,8 @@ impl Page {
             building: Cell::new(false),
             placed: Cell::new(None),
             presentation: Cell::new(None),
+            #[cfg(target_os = "macos")]
+            offscreen: Cell::new(false),
             window: Cell::new(None),
             owner: Cell::new(0),
             cover: RefCell::new(Cover::Off),
@@ -329,6 +335,34 @@ impl Page {
         this.placed.set(Some(bounds));
     }
 
+    /// Moves the page to a window of its own off screen, or back to the one
+    /// that paints it, building it where it is not. `false` without a
+    /// viewport to lay it out at.
+    pub(crate) fn set_offscreen(
+        this: &Rc<Self>,
+        offscreen: bool,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> bool {
+        let viewport = this.presentation.get().map(|shown| *shown.viewport);
+        if offscreen && viewport.is_none() {
+            return false;
+        }
+        this.offscreen.set(offscreen);
+        if let Some(size) = viewport.filter(|_| offscreen && this.view.get().is_none()) {
+            Self::request(this, Bounds::new(gpui::Point::default(), size), window, cx);
+        }
+        this.lay_out_offscreen();
+        true
+    }
+
+    /// Gives an off screen page's window the viewport's size.
+    pub(crate) fn lay_out_offscreen(&self) {
+        let viewport = self.presentation.get().map(|shown| *shown.viewport);
+        self.platform
+            .set_offscreen(viewport.filter(|_| self.offscreen.get()));
+    }
+
     /// Builds the page in a task of its own, between gpui updates, and reports
     /// [`Report::Built`] when it lands.
     fn request(this: &Rc<Self>, bounds: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
@@ -348,6 +382,7 @@ impl Page {
                     page.window.set(Some(handle));
                 }
                 let _ = page.view.set(view);
+                page.lay_out_offscreen();
                 let _ = page.reports.try_send(Report::Built);
             })
             .detach();
@@ -436,6 +471,13 @@ impl Page {
                         },
                     )
                 });
+            // WebKit slows the scripts and videos of a page no display shows.
+            let builder = match self.offscreen.get() {
+                true => {
+                    builder.with_background_throttling(wry::BackgroundThrottlingPolicy::Disabled)
+                }
+                false => builder,
+            };
             #[cfg(feature = "inspector")]
             let builder = builder.with_devtools(self.inspector.get());
             let builder = platform::store(builder, store.identifier);

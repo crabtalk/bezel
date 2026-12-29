@@ -14,7 +14,7 @@ impl Present for State {
     }
 
     fn element(&self, page: &Rc<Page>, window: &mut Window) -> Option<AnyElement> {
-        let scaler = self.scaler.get()?;
+        let scaler = self.scaler.get().filter(|_| !self.is_offscreen())?;
         let handle = Window::window_handle(window);
         let mut native = self.native.borrow_mut();
         if native

@@ -230,6 +230,33 @@ impl WebView {
                 window.blur(cx);
             }
         }
+        #[cfg(target_os = "macos")]
+        self.page.lay_out_offscreen();
+        cx.notify();
+        Ok(())
+    }
+
+    /// Draws the page at its presentation's viewport in a window of its own
+    /// that no display shows, building it now if it is not yet: scripts,
+    /// [`Self::snapshot_at`] and videos then work whatever covers or hides the
+    /// host's window. The host paints nothing where it draws the page. Fails
+    /// without a presentation.
+    ///
+    /// macOS only. Elsewhere it changes nothing, and the page draws while a
+    /// window paints it.
+    pub fn set_offscreen(
+        &mut self,
+        offscreen: bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Result<()> {
+        #[cfg(target_os = "macos")]
+        ensure!(
+            Page::set_offscreen(&self.page, offscreen, window, cx),
+            "an off screen page needs a presentation"
+        );
+        #[cfg(not(target_os = "macos"))]
+        let _ = (offscreen, window);
         cx.notify();
         Ok(())
     }
