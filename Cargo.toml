@@ -96,6 +96,7 @@ memchr = "2"
 rustybuzz = "0.20"
 wasm-bindgen = "0.2"
 image = { version = "0.25", default-features = false }
+base64 = "0.22"
 tracing = "0.1"
 
 # The bezel-gpui packages, published from crabtalk/gpui; the keys are what the

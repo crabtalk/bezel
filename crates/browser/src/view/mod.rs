@@ -230,32 +230,32 @@ impl WebView {
                 window.blur(cx);
             }
         }
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         self.page.lay_out_offscreen();
         cx.notify();
         Ok(())
     }
 
-    /// Draws the page at its presentation's viewport in a window of its own
-    /// that no display shows, building it now if it is not yet: scripts,
+    /// Draws the page at its presentation's viewport where no display shows
+    /// it, building it now if it is not yet: scripts,
     /// [`Self::snapshot_at`] and videos then work whatever covers or hides the
     /// host's window. The host paints nothing where it draws the page. Fails
     /// without a presentation.
     ///
-    /// macOS only. Elsewhere it changes nothing, and the page draws while a
-    /// window paints it.
+    /// On Windows the page is drawn at one device pixel to a CSS pixel, and
+    /// goes with the window it was built in. macOS and Windows only.
     pub fn set_offscreen(
         &mut self,
         offscreen: bool,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Result<()> {
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows"))]
         ensure!(
             Page::set_offscreen(&self.page, offscreen, window, cx),
             "an off screen page needs a presentation"
         );
-        #[cfg(not(target_os = "macos"))]
+        #[cfg(not(any(target_os = "macos", target_os = "windows")))]
         let _ = (offscreen, window);
         cx.notify();
         Ok(())
@@ -406,7 +406,8 @@ impl WebView {
         self.page.forward();
     }
 
-    /// Copies the current page viewport into an owned BGRA image.
+    /// Copies the page viewport, drawn as its document stands at the call,
+    /// into an owned BGRA image.
     /// Loading, failed and unrendered pages return an error.
     pub fn snapshot(&self, cx: &App) -> Task<Result<Arc<RenderImage>, String>> {
         self.capture(None, cx)

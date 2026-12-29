@@ -162,9 +162,9 @@ pub(crate) struct Page {
     /// Where the page last sat; `None` before the first paint and while parked.
     pub(crate) placed: Cell<Option<Bounds<Pixels>>>,
     pub(crate) presentation: Cell<Option<Presentation>>,
-    /// Whether the page is laid out in a window of its own that is never on
-    /// screen; see [`crate::WebView::set_offscreen`].
-    #[cfg(target_os = "macos")]
+    /// Whether the page draws with no window painting it; see
+    /// [`crate::WebView::set_offscreen`].
+    #[cfg(any(target_os = "macos", target_os = "windows"))]
     offscreen: Cell<bool>,
     /// The window the page is in; `None` before the first paint.
     window: Cell<Option<AnyWindowHandle>>,
@@ -207,7 +207,7 @@ impl Page {
             building: Cell::new(false),
             placed: Cell::new(None),
             presentation: Cell::new(None),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows"))]
             offscreen: Cell::new(false),
             window: Cell::new(None),
             owner: Cell::new(0),
