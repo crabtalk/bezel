@@ -193,7 +193,8 @@ impl Blink {
 
     /// Blink while `focused` and carets blink ([`crate::AppExt::caret_blink`]),
     /// and hold the caret lit otherwise. Called on every render of the view
-    /// holding it; `of` reaches this blink inside that view.
+    /// holding it; `of` reaches this blink inside that view. A field in a
+    /// window that is not active is not `focused` here: each beat is a frame.
     pub fn run<T: 'static>(
         &mut self,
         focused: bool,

@@ -25,7 +25,7 @@ ui.workspace = true
 gpui.workspace = true
 # Decodes a kitty graphics payload into the BGRA frame gpui paints. The same
 # crate gpui decodes its own images with, so the pinned version is shared.
-image = { workspace = true, features = ["default"] }
+image = { workspace = true, features = ["bmp", "dds", "exr", "ff", "gif", "hdr", "ico", "jpeg", "png", "pnm", "qoi", "rayon", "tga", "tiff", "webp"] }
 # Inflates `o=z` graphics payloads. Already in the tree under `png`.
 miniz_oxide = "0.8"
 

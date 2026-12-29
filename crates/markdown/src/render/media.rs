@@ -2,56 +2,83 @@
 
 use super::*;
 use gpui::ClickEvent;
-use std::{collections::HashMap, sync::Arc};
+use std::{collections::HashMap, sync::Arc, time::Duration};
 use ui::context_menu::SecondaryPress as _;
+use web_time::Instant;
 
 /// How far a press may travel before its release is a drag, not a click on a
 /// picture.
 const DRAG_SLOP: f64 = 2.0;
-/// How many pictures [`Shown`] holds; past it the least recently painted one
-/// is dropped.
-const SHOWN_CAPACITY: usize = 64;
+/// The most the pictures [`Shown`] holds take, in bytes, unless those just
+/// painted take more.
+const SHOWN_LIMIT: usize = 128 * 1024 * 1024;
+/// How long after it was last painted a picture is held whatever the rest
+/// take.
+const SHOWN_FRESH: Duration = Duration::from_secs(2);
 
-/// The last image each picture on disk or the web decoded to, with the clock
-/// reading it was last painted at.
-#[derive(Default)]
-struct Shown {
-    images: HashMap<gpui::Resource, (Arc<gpui::RenderImage>, u64)>,
-    clock: u64,
+/// The last image a picture on disk or the web decoded to, what it takes in
+/// bytes, and when it was last painted.
+struct Picture {
+    image: Arc<gpui::RenderImage>,
+    bytes: usize,
+    painted: Instant,
 }
+
+/// The pictures painted, the least recently painted dropped past
+/// [`SHOWN_LIMIT`], from gpui's asset cache too.
+#[derive(Default)]
+struct Shown(HashMap<gpui::Resource, Picture>);
 
 impl gpui::Global for Shown {}
 
 impl Shown {
-    /// Records `image` as what `resource` last decoded to.
-    fn show(&mut self, resource: &gpui::Resource, image: &Arc<gpui::RenderImage>) {
-        self.clock += 1;
-        if let Some((shown, painted)) = self.images.get_mut(resource) {
-            *painted = self.clock;
-            if !Arc::ptr_eq(shown, image) {
-                *shown = image.clone();
-            }
-            return;
+    /// Records `image` as what `resource` last decoded to, and answers the
+    /// pictures no longer held.
+    fn show(
+        &mut self,
+        resource: &gpui::Resource,
+        image: &Arc<gpui::RenderImage>,
+        now: Instant,
+    ) -> Vec<gpui::Resource> {
+        if let Some(shown) = self.0.get_mut(resource)
+            && Arc::ptr_eq(&shown.image, image)
+        {
+            shown.painted = now;
+            return Vec::new();
         }
-        if self.images.len() >= SHOWN_CAPACITY
+        let bytes = (0..image.frame_count())
+            .filter_map(|frame| image.as_bytes(frame))
+            .map(<[u8]>::len)
+            .sum();
+        self.0.insert(
+            resource.clone(),
+            Picture {
+                image: image.clone(),
+                bytes,
+                painted: now,
+            },
+        );
+        let mut total: usize = self.0.values().map(|shown| shown.bytes).sum();
+        let mut dropped = Vec::new();
+        while total > SHOWN_LIMIT
             && let Some(oldest) = self
-                .images
+                .0
                 .iter()
-                .min_by_key(|(_, (_, painted))| *painted)
+                .filter(|(_, shown)| now.duration_since(shown.painted) > SHOWN_FRESH)
+                .min_by_key(|(_, shown)| shown.painted)
                 .map(|(resource, _)| resource.clone())
         {
-            self.images.remove(&oldest);
+            total -= self.0.remove(&oldest).map_or(0, |shown| shown.bytes);
+            dropped.push(oldest);
         }
-        self.images
-            .insert(resource.clone(), (image.clone(), self.clock));
+        dropped
     }
 
     /// The image `resource` last decoded to, if it is still held.
-    fn last(&mut self, resource: &gpui::Resource) -> Option<Arc<gpui::RenderImage>> {
-        self.clock += 1;
-        let (image, painted) = self.images.get_mut(resource)?;
-        *painted = self.clock;
-        Some(image.clone())
+    fn last(&mut self, resource: &gpui::Resource, now: Instant) -> Option<Arc<gpui::RenderImage>> {
+        let shown = self.0.get_mut(resource)?;
+        shown.painted = now;
+        Some(shown.image.clone())
     }
 }
 
@@ -65,13 +92,19 @@ fn steady(source: ImageSource, window: &mut Window, cx: &mut App) -> ImageSource
     };
     match window.use_asset::<gpui::ImgResourceLoader>(resource, cx) {
         Some(Ok(image)) => {
-            cx.default_global::<Shown>().show(resource, &image);
+            let now = cx.background_executor().now();
+            for dropped in cx.default_global::<Shown>().show(resource, &image, now) {
+                cx.remove_asset::<gpui::ImgResourceLoader>(&dropped);
+            }
             ImageSource::Render(image)
         }
-        _ => match cx.default_global::<Shown>().last(resource) {
-            Some(image) => ImageSource::Render(image),
-            None => source,
-        },
+        _ => {
+            let now = cx.background_executor().now();
+            match cx.default_global::<Shown>().last(resource, now) {
+                Some(image) => ImageSource::Render(image),
+                None => source,
+            }
+        }
     }
 }
 

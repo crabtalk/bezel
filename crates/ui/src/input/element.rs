@@ -231,12 +231,13 @@ pub(super) fn selection_rows(
 }
 
 impl Render for TextField {
-    fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         // The only place the blink starts: `caret_moved` drops the task, so the
         // next render brings it back in phase, solid beat first.
-        let focused = self.focus_handle.is_focused(_window);
+        let focused = self.focus_handle.is_focused(window);
+        let blinks = focused && window.is_window_active();
         self.blink
-            .run(focused, |field: &mut Self| &mut field.blink, cx);
+            .run(blinks, |field: &mut Self| &mut field.blink, cx);
         let theme = Theme::of(cx);
         let mut key_context = gpui::KeyContext::default();
         key_context.add(KEY_CONTEXT);
@@ -315,7 +316,7 @@ impl Render for TextField {
                     .rounded(px(Theme::button_radius()))
                     .bg(theme.input_bg)
                     .border_1()
-                    .border_color(if self.focus_handle.contains_focused(_window, cx) {
+                    .border_color(if self.focus_handle.contains_focused(window, cx) {
                         theme.ring
                     } else {
                         theme.border
@@ -332,9 +333,9 @@ impl Render for TextField {
                     .flex_row()
                     .items_center()
                     .gap(px(Theme::SPACE))
-                    .child(div().flex_none().child(trailing(self, _window, cx)))
+                    .child(div().flex_none().child(trailing(self, window, cx)))
             })
-            .children(self.edit_menu(_window, cx))
+            .children(self.edit_menu(window, cx))
     }
 }
 
