@@ -16,7 +16,11 @@ use crate::{
     lang::{Grammar, Lang},
     registry,
 };
-use std::{cell::RefCell, collections::HashMap, ops::Range};
+use std::{
+    collections::HashMap,
+    ops::Range,
+    sync::{Mutex, PoisonError},
+};
 use theme::HighlightKind;
 use tree_sitter::Language;
 use tree_sitter_highlight::{HighlightEvent, Highlighter};
@@ -139,13 +143,17 @@ impl Session {
     }
 }
 
-thread_local! {
-    /// One per thread. A `Highlighter` owns a parser and a config costs
-    /// milliseconds to compile, so neither is rebuilt per call.
-    static SESSION: RefCell<Session> = RefCell::new(Session::new());
-}
+/// The sessions no call is using. A `Highlighter` owns a parser and a config
+/// costs milliseconds to compile, more for a wasm grammar, so whichever thread
+/// highlights next takes one already warm.
+static IDLE: Mutex<Vec<Session>> = Mutex::new(Vec::new());
 
-/// Run `f` against this thread's session.
+/// Run `f` against a session no other call is using. There are as many as have
+/// ever run at once; one whose call panics is dropped.
 pub fn with<T>(f: impl FnOnce(&mut Session) -> T) -> T {
-    SESSION.with(|session| f(&mut session.borrow_mut()))
+    let idle = || IDLE.lock().unwrap_or_else(PoisonError::into_inner);
+    let mut session = idle().pop().unwrap_or_default();
+    let answer = f(&mut session);
+    idle().push(session);
+    answer
 }

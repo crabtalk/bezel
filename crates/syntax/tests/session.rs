@@ -23,9 +23,9 @@ fn separate_sessions_agree() {
     assert_eq!(first, second);
 }
 
-/// The thread-local session answers the same as one built by hand.
+/// A pooled session answers the same as one built by hand.
 #[test]
-fn the_thread_local_session_agrees_with_a_fresh_one() {
+fn a_pooled_session_agrees_with_a_fresh_one() {
     fixture::install();
     let lang = syntax::registry::of_tag("html")
         .and_then(|known| known.lang())
@@ -57,19 +57,20 @@ fn an_injected_language_is_compiled_before_the_parse() {
     );
 }
 
-/// Each thread gets its own session, and a parse on one does not disturb
-/// another.
+/// A session answers the same on whichever thread takes it, and calls at once
+/// each have their own.
 #[test]
-fn sessions_are_per_thread() {
+fn sessions_move_between_threads() {
     fixture::install();
     let lang = syntax::registry::of_tag("html")
         .and_then(|known| known.lang())
         .expect("html was registered");
 
-    let here = session::with(|session| session.highlight(lang, PAGE));
-    let there = std::thread::spawn(move || session::with(|session| session.highlight(lang, PAGE)))
-        .join()
-        .expect("the thread finished");
+    let highlight = move || session::with(|session| session.highlight(lang, PAGE));
+    let here = highlight();
+    let after = std::thread::spawn(highlight).join().unwrap();
+    let during = session::with(|_| std::thread::spawn(highlight).join().unwrap());
 
-    assert_eq!(here, there);
+    assert_eq!(here, after);
+    assert_eq!(here, during);
 }

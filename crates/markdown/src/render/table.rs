@@ -20,7 +20,7 @@ pub(super) fn table(
     typography: &Typography,
     theme: &Theme,
     window: &mut Window,
-    cx: &App,
+    cx: &mut App,
 ) -> AnyElement {
     let ix = overlay.block;
     let all: Vec<&[Text]> = std::iter::once(header)
@@ -75,12 +75,13 @@ pub(super) fn table(
 
     let naturals: Vec<f32> = content
         .iter()
-        .map(|width| width.max(TABLE_MIN_COLUMN_CONTENT) + 2.0 * TABLE_CELL_PADDING)
+        .map(|width| (width + 2.0 * TABLE_CELL_PADDING).max(TABLE_MIN_COLUMN_WIDTH))
         .collect();
     let minimums: Vec<f32> = naturals
         .iter()
-        .map(|natural| natural.min(TABLE_MIN_COLUMN_WIDTH))
+        .map(|natural| natural.min(TABLE_WRAP_COLUMN_WIDTH))
         .collect();
+    let header_hint = SharedString::new_static(TABLE_HEADER_HINT);
     let hairline = theme.border;
 
     let mut inner = div()
@@ -129,7 +130,11 @@ pub(super) fn table(
                     len,
                     typography.body.size(),
                     typography.body.line_height(),
-                    overlay.at(part),
+                    Overlay {
+                        // The document's placeholder is for a block, not a cell.
+                        placeholder: overlay.placeholder.and((row == 0).then_some(&header_hint)),
+                        ..overlay.at(part)
+                    },
                     theme,
                 ));
             }
@@ -138,6 +143,15 @@ pub(super) fn table(
         inner = inner.child(row_el);
     }
 
+    let scroll = window
+        .use_keyed_state(("md-table-scroller", ix), cx, |_, _| {
+            gpui::ScrollHandle::new()
+        })
+        .read(cx)
+        .clone();
+    if let Some(layouts) = overlay.layouts {
+        layouts.record_table(ix, scroll.clone());
+    }
     let table = ui::scroll::Viewport::new(
         format!("md-table-scroll-{ix}"),
         div()
@@ -145,7 +159,8 @@ pub(super) fn table(
             .w_full()
             .child(inner),
         gpui::Axis::Horizontal,
-    );
+    )
+    .track_scroll(&scroll);
     if overlay.table_controls {
         div()
             .w_full()

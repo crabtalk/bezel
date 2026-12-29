@@ -325,6 +325,9 @@ pub(super) fn painted_text(
         .map(|hint| {
             div()
                 .absolute()
+                .when(matches!(part, Part::Cell { .. }), |hint| {
+                    hint.left_0().right_0().whitespace_nowrap()
+                })
                 .text_color(theme.text_faint)
                 .child(hint.clone())
         });

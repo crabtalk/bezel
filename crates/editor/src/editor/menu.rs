@@ -366,6 +366,10 @@ impl Editor {
         };
         let row_mid = cell.origin.y + cell.size.height / 2.0;
         let column_mid = cell.origin.x + cell.size.width / 2.0;
+        let column_shows = self
+            .layouts
+            .table_view(ix)
+            .is_none_or(|view| view.left() <= column_mid && column_mid <= view.right());
         Some(
             div()
                 .absolute()
@@ -385,19 +389,21 @@ impl Editor {
                         gpui::size(px(TABLE_HANDLE_THIN), px(TABLE_HANDLE_LONG)),
                     ),
                 ))
-                .child(handle(
-                    "table-column-handle",
-                    glyphs.column.clone(),
-                    TableTarget::Column(column),
-                    gpui::point(column_mid, table.origin.y),
-                    gpui::Bounds::new(
-                        gpui::point(
-                            column_mid - self.origin.x - px(TABLE_HANDLE_LONG / 2.0),
-                            table.origin.y - self.origin.y,
+                .children(column_shows.then(|| {
+                    handle(
+                        "table-column-handle",
+                        glyphs.column.clone(),
+                        TableTarget::Column(column),
+                        gpui::point(column_mid, table.origin.y),
+                        gpui::Bounds::new(
+                            gpui::point(
+                                column_mid - self.origin.x - px(TABLE_HANDLE_LONG / 2.0),
+                                table.origin.y - self.origin.y,
+                            ),
+                            gpui::size(px(TABLE_HANDLE_LONG), px(TABLE_HANDLE_THIN)),
                         ),
-                        gpui::size(px(TABLE_HANDLE_LONG), px(TABLE_HANDLE_THIN)),
-                    ),
-                ))
+                    )
+                }))
                 .into_any_element(),
         )
     }

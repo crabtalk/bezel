@@ -11,10 +11,11 @@ impl Render for Editor {
         let theme = Theme::of(cx).clone();
         let layout = cx.editor_layout();
         let focused = self.focus_handle.is_focused(window);
+        let blinks = focused && window.is_window_active();
         // The only place the blink starts: `caret_moved` drops the task, so the
         // next render brings it back in phase, lit beat first.
         self.blink
-            .run(focused, |editor: &mut Self| &mut editor.blink, cx);
+            .run(blinks, |editor: &mut Self| &mut editor.blink, cx);
         let selection = focused.then_some(self.selection);
         // The source line a reveal owed in source mode lands on.
         let reveal_line = match self.mode {

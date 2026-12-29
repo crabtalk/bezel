@@ -10,6 +10,7 @@ use gpui::{App, Global, SharedString};
 use theme::HighlightKind;
 
 /// Spans over `code`, in bytes. `None` for a language the caller cannot color.
+/// Called on the thread that paints and on background ones.
 pub type Highlighter = fn(language: &str, code: &str) -> Option<Vec<(Range<usize>, HighlightKind)>>;
 
 struct Installed {
@@ -61,12 +62,4 @@ pub(crate) fn languages(cx: &App) -> &[SharedString] {
 pub(crate) fn installed(cx: &App) -> Option<Highlighter> {
     cx.try_global::<Installed>()
         .map(|installed| installed.highlighter)
-}
-
-pub(crate) fn spans(
-    cx: &App,
-    language: Option<&str>,
-    code: &str,
-) -> Option<Vec<(Range<usize>, HighlightKind)>> {
-    (cx.try_global::<Installed>()?.highlighter)(language?, code)
 }

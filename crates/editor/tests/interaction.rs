@@ -1850,6 +1850,40 @@ fn table_add_controls_fit_inside_the_block_without_covering_cells(cx: &mut TestA
 }
 
 #[gpui::test]
+fn a_column_added_past_the_edge_of_a_table_scrolls_into_view(cx: &mut TestAppContext) {
+    let prose = "long enough to wrap onto a second row in a narrow table";
+    let (editor, _, mut cx) = open_with(
+        &format!("| a | b |\n| --- | --- |\n| {prose} | {prose} |"),
+        cx,
+    );
+    let table = cx.update(|_, cx| editor.read(cx).layouts().block_bounds(0).unwrap());
+    cx.simulate_mouse_move(table.center(), None, gpui::Modifiers::default());
+    cx.run_until_parked();
+    let add = cx.debug_bounds("table-add-column").unwrap();
+    cx.simulate_click(add.center(), gpui::Modifiers::default());
+    for _ in 0..4 {
+        cx.update(|window, _| window.refresh());
+        cx.run_until_parked();
+    }
+    let at = head(&editor, &mut cx);
+    let shows = |part, cx: &mut VisualTestContext| {
+        cx.update(|_, cx| {
+            let layouts = editor.read(cx).layouts();
+            let (view, cell) = (
+                layouts.table_view(0).unwrap(),
+                layouts.cell_bounds(0, part).unwrap(),
+            );
+            view.left() <= cell.left() + px(1.0) && cell.right() <= view.right() + px(1.0)
+        })
+    };
+    let markdown::Part::Cell { row, column: 2 } = at.part else {
+        panic!("the caret is in the new column: {at:?}");
+    };
+    assert!(shows(at.part, &mut cx));
+    assert!(!shows(markdown::Part::Cell { row, column: 0 }, &mut cx));
+}
+
+#[gpui::test]
 fn a_table_column_handle_survives_the_pointer_crossing_cell_padding(cx: &mut TestAppContext) {
     let (editor, _, mut cx) = open_with(
         "paragraph\n\n| A | B |\n| --- | --- |\n| first | second |",

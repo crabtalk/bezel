@@ -107,11 +107,13 @@ const TABLE_CELL_PADDING: f32 = 12.0;
 /// Reserved lane for editor table controls, inside the block bounds.
 pub const TABLE_CONTROL_SIZE: f32 = 16.0;
 const TABLE_DIVIDER: f32 = 1.0;
-/// Floor for a column's max-content share, so a short column ("1k") beside a
-/// prose column keeps a readable width.
-const TABLE_MIN_COLUMN_CONTENT: f32 = 48.0;
-/// Narrowest a column wraps down to before the table scrolls instead.
+/// Narrowest a column gets, whatever it holds.
 const TABLE_MIN_COLUMN_WIDTH: f32 = 96.0;
+/// Narrowest a column wraps its content down to before the table scrolls
+/// instead. One whose content is narrower keeps that content's width.
+const TABLE_WRAP_COLUMN_WIDTH: f32 = 200.0;
+/// What an empty header cell says while the caret is in it.
+const TABLE_HEADER_HINT: &str = "Column";
 
 /// What an image's one authored string is doing on the page.
 ///

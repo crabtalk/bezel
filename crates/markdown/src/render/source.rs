@@ -57,10 +57,7 @@ impl SpanJob {
 }
 
 fn highlight_source(highlighter: Option<crate::Highlighter>, code: &str) -> Option<Vec<Span>> {
-    let language = crate::source::LANGUAGES[0];
-    highlighter
-        .and_then(|highlighter| highlighter(language, code))
-        .or_else(|| crate::source::is_markdown(language).then(|| crate::source::spans(code)))
+    highlight(highlighter, Some(crate::source::LANGUAGES[0]), code)
 }
 
 impl SourceText {
@@ -152,18 +149,7 @@ impl SourceText {
                     .map(|range| shift(range.start)..shift(range.end)),
             )
             .collect();
-        self.spans = self.spans().map(|spans| {
-            let mut kept = Vec::with_capacity(spans.len());
-            for (range, kind) in spans.iter() {
-                if range.start < prefix {
-                    kept.push((range.start..range.end.min(prefix), *kind));
-                }
-                if range.end > old_end {
-                    kept.push((shift(range.start.max(old_end))..shift(range.end), *kind));
-                }
-            }
-            kept.into()
-        });
+        self.spans = self.spans.as_ref().map(|spans| spans.carried(edit));
         self.code = code;
         Some(self.span_job(cx))
     }

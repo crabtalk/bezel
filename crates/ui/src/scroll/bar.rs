@@ -197,11 +197,45 @@ pub fn offset_for_thumb(top: Pixels, viewport: Pixels, max_offset: Pixels, size:
     -(max_offset * (top / travel).clamp(0.0, 1.0))
 }
 
-/// The drag payload. Carries the bar's id because, unlike a split, an app has
-/// several of these on screen at once and `on_drag_move` filters by type alone
-/// — without the id every bar in the window would answer one thumb's gesture.
-#[derive(Clone)]
-pub struct ScrollbarDrag(pub SharedString);
+/// Follows the pointer for a bar while `held` answers true: `moved` takes each
+/// position with the bounds this is laid out in, and `released` ends the drag.
+///
+/// Window-wide, because a drag leaves the strip and a release can land
+/// anywhere. gpui's own drag (`on_drag`) redraws the whole window, cached views
+/// included, on every move.
+pub(crate) fn follow_thumb(
+    held: impl Fn() -> bool + 'static,
+    moved: impl Fn(gpui::Point<Pixels>, gpui::Bounds<Pixels>, &mut App) + 'static,
+    released: impl Fn(&mut App) + 'static,
+) -> impl IntoElement {
+    canvas(
+        |_, _, _| (),
+        move |bounds, _, window, _| {
+            if held() {
+                window.set_window_cursor_style(gpui::CursorStyle::Arrow);
+            }
+            let (held, released) = (Rc::new(held), Rc::new(released));
+            let (up_held, up) = (held.clone(), released.clone());
+            window.on_mouse_event(move |event: &gpui::MouseMoveEvent, phase, _, cx| {
+                if phase != gpui::DispatchPhase::Capture || !held() {
+                    return;
+                }
+                // A release outside the window may never be sent.
+                match event.dragging() {
+                    true => moved(event.position, bounds, cx),
+                    false => released(cx),
+                }
+            });
+            window.on_mouse_event(move |event: &gpui::MouseUpEvent, _, _, cx| {
+                if event.button == MouseButton::Left && up_held() {
+                    up(cx);
+                }
+            });
+        },
+    )
+    .absolute()
+    .inset_0()
+}
 
 /// Where in the thumb a drag was grabbed.
 ///
@@ -239,19 +273,18 @@ impl ScrollbarState {
             handle.offset().y,
             viewport - 2. * BAR_INSET - end_inset,
         )?;
-        let track_id = id.clone();
+        let (held_state, drag_state, release_state) = (self.clone(), self.clone(), self.clone());
         let drag_handle = handle.clone();
-        let drag_state = self.clone();
-        let release_state = self.clone();
-        let release = move |_: &gpui::MouseUpEvent, _: &mut Window, _: &mut App| {
-            release_state.grab.set(None);
-        };
-        let track = track(id, place, Axis::Vertical)
-            .on_drag_move(move |event, _, cx| {
-                drag_state.drag(&track_id, &drag_handle, event, end_inset, cx);
-            })
-            .on_mouse_up(MouseButton::Left, release.clone())
-            .on_mouse_up_out(MouseButton::Left, release);
+        let track = track(id, place, Axis::Vertical).child(follow_thumb(
+            move || held_state.dragging(),
+            move |position, bounds, cx| {
+                drag_state.drag(&drag_handle, position.y - bounds.top(), end_inset, cx);
+            },
+            move |cx| {
+                release_state.grab.set(None);
+                release_state.painter.notify(cx);
+            },
+        ));
 
         let debug_id = id.clone();
         let press_state = self.clone();
@@ -261,8 +294,7 @@ impl ScrollbarState {
             .on_mouse_down(MouseButton::Left, move |event, _, cx| {
                 press_state.begin(&press_handle, event, end_inset);
                 press_state.painter.notify(cx);
-            })
-            .on_drag(ScrollbarDrag(id.clone()), |_, _, _, cx| cx.new(|_| Empty));
+            });
 
         let settle = canvas(
             move |bounds, window, _| {
@@ -298,21 +330,12 @@ impl ScrollbarState {
         self.grab.get().is_some()
     }
 
-    /// One drag move of the thumb: filter the gesture to this bar's track, then
-    /// translate the pointer into a scroll offset.
-    fn drag(
-        &self,
-        track_id: &SharedString,
-        handle: &Scroller,
-        event: &DragMoveEvent<ScrollbarDrag>,
-        end_inset: Pixels,
-        cx: &mut App,
-    ) {
-        // Another bar's thumb: `on_drag_move` filters by payload type, and
-        // every bar in the window shares this one.
-        if event.drag(cx).0 != *track_id {
+    /// Scroll to where a drag has taken the thumb, `pointer` being its place
+    /// down the track.
+    fn drag(&self, handle: &Scroller, pointer: Pixels, end_inset: Pixels, cx: &mut App) {
+        let Some(grab) = self.grab.get() else {
             return;
-        }
+        };
         let viewport = handle.bounds().size.height;
         let max_offset = handle.max_offset().y;
         let Some(range) = thumb_in_track(
@@ -324,17 +347,6 @@ impl ScrollbarState {
             return;
         };
         let size = range.end - range.start;
-        let pointer = event.event.position.y - event.bounds.top();
-        // First move of this drag: the offset has not shifted yet, so the
-        // thumb is still where the press landed on it and the grab is
-        // simply the difference. Held for the rest of the gesture — read it
-        // again later and it would answer "wherever the pointer is now",
-        // which is a thumb that never moves.
-        let grab = self.grab.get().unwrap_or_else(|| {
-            let grab = (pointer - range.start).clamp(px(0.0), size);
-            self.grab.set(Some(grab));
-            grab
-        });
         let offset = offset_for_thumb(
             pointer - grab,
             viewport - 2. * BAR_INSET - end_inset,
