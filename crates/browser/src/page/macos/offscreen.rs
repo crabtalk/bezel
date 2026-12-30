@@ -8,7 +8,9 @@ use objc2_foundation::{NSPoint, NSRect, NSSize};
 /// Left of and below every display.
 const AWAY: f64 = -20_000.;
 
-/// A window no display shows, for a page drawn only to be pictured. WebKit
+/// A window no display shows, for a page drawn only to be pictured. macOS can
+/// move it onto a display, as when a full screen window changes displays, so it
+/// is transparent too, which snapshots of the page are not. WebKit
 /// lays a page out and shows its videos' frames only in a window that is
 /// ordered in, and gpui places a page only in a window the system presents.
 pub(super) struct Offscreen(Retained<NSWindow>);
@@ -37,6 +39,7 @@ impl Offscreen {
         );
         window.setExcludedFromWindowsMenu(true);
         window.setIgnoresMouseEvents(true);
+        window.setAlphaValue(0.);
         window.setContentView(Some(page));
         window.orderBack(None);
         Some(Self(window))
