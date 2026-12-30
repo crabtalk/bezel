@@ -30,7 +30,7 @@ impl Page {
         done(Err("page PDFs are unavailable on this platform".into()));
     }
 
-    pub(crate) fn snapshot(&self, done: crate::page::SnapshotDone) {
+    pub(crate) fn snapshot(&self, _width: Option<u32>, done: crate::page::SnapshotDone) {
         done(Err("page snapshots are unavailable on this platform".into()));
     }
 

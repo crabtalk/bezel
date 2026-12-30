@@ -105,45 +105,6 @@ impl Gpu {
         }
     }
 
-    fn snapshot(&self, frame: &Frame) -> Result<Arc<RenderImage>> {
-        unsafe {
-            let mut desc = Direct3D11::D3D11_TEXTURE2D_DESC::default();
-            frame.slot.texture.GetDesc(&mut desc);
-            desc.Usage = Direct3D11::D3D11_USAGE_STAGING;
-            desc.BindFlags = 0;
-            desc.MiscFlags = 0;
-            desc.CPUAccessFlags = Direct3D11::D3D11_CPU_ACCESS_READ.0 as u32;
-            let mut staging = None;
-            self.device
-                .CreateTexture2D(&desc, None, Some(&mut staging))?;
-            let staging: ID3D11Texture2D =
-                staging.context("snapshot staging texture unavailable")?;
-            self.context.CopyResource(&staging, &frame.slot.texture);
-            let mut mapped = Direct3D11::D3D11_MAPPED_SUBRESOURCE::default();
-            self.context.Map(
-                &staging,
-                0,
-                Direct3D11::D3D11_MAP_READ,
-                0,
-                Some(&mut mapped),
-            )?;
-            let width = desc.Width as usize;
-            let height = desc.Height as usize;
-            let mut bytes = vec![0; width * height * 4];
-            for (row, target) in bytes.chunks_exact_mut(width * 4).enumerate() {
-                let source = std::slice::from_raw_parts(
-                    (mapped.pData as *const u8).add(row * mapped.RowPitch as usize),
-                    width * 4,
-                );
-                target.copy_from_slice(source);
-            }
-            self.context.Unmap(&staging, 0);
-            let image = image::RgbaImage::from_raw(desc.Width, desc.Height, bytes)
-                .context("invalid snapshot dimensions")?;
-            Ok(Arc::new(RenderImage::new([image::Frame::new(image)])))
-        }
-    }
-
     fn capture(&mut self, source: &ID3D11Texture2D, size: SizeInt32) -> Result<Option<Arc<Frame>>> {
         ensure!(
             (1..=8192).contains(&size.Width) && (1..=8192).contains(&size.Height),
@@ -232,7 +193,6 @@ impl Gpu {
 }
 
 pub(super) struct Capture {
-    gpu: Arc<Mutex<Gpu>>,
     pool: Direct3D11CaptureFramePool,
     session: GraphicsCaptureSession,
     token: i64,
@@ -251,7 +211,7 @@ impl Capture {
     ) -> Result<Self> {
         let item = GraphicsCaptureItem::CreateFromVisual(visual)?;
         let (gpu, device) = Gpu::new(adapter)?;
-        let gpu = Arc::new(Mutex::new(gpu));
+        let gpu = Mutex::new(gpu);
         let latest = Arc::new(Mutex::new(None));
         let output = latest.clone();
         let pool = Direct3D11CaptureFramePool::CreateFreeThreaded(
@@ -260,7 +220,6 @@ impl Capture {
             3,
             size,
         )?;
-        let producer = gpu.clone();
         let token = pool.FrameArrived(&TypedEventHandler::<
             Direct3D11CaptureFramePool,
             IInspectable,
@@ -272,7 +231,7 @@ impl Capture {
                     let size = frame.ContentSize()?;
                     let access: IDirect3DDxgiInterfaceAccess = frame.Surface()?.cast()?;
                     let texture: ID3D11Texture2D = unsafe { access.GetInterface()? };
-                    if let Some(frame) = producer.lock().unwrap().capture(&texture, size)? {
+                    if let Some(frame) = gpu.lock().unwrap().capture(&texture, size)? {
                         let wake = output.lock().unwrap().replace(frame).is_none();
                         if wake {
                             let _ = reports.try_send(Report::Frame);
@@ -292,7 +251,6 @@ impl Capture {
         session.SetIsCursorCaptureEnabled(false)?;
         session.StartCapture()?;
         Ok(Self {
-            gpu,
             pool,
             session,
             token,
@@ -301,28 +259,6 @@ impl Capture {
             atlas: None,
             shown: None,
         })
-    }
-
-    pub(super) fn snapshot(
-        &self,
-        done: crate::page::SnapshotDone,
-        executor: &gpui::BackgroundExecutor,
-    ) {
-        let Some(frame) = self.shown.clone() else {
-            done(Err("page has not rendered".into()));
-            return;
-        };
-        let gpu = self.gpu.clone();
-        executor
-            .spawn(async move {
-                let result = gpu
-                    .lock()
-                    .unwrap()
-                    .snapshot(&frame)
-                    .map_err(|error| format!("WebView2 snapshot: {error:#}"));
-                done(result);
-            })
-            .detach();
     }
 
     pub(super) fn paint(

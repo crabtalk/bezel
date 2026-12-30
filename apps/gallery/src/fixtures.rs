@@ -386,6 +386,16 @@ pub(crate) fn demo_menus(cx: &App) -> Vec<Menu> {
                 )),
                 Item::Separator,
                 Item::submenu(
+                    "Slide Size",
+                    vec![
+                        Item::action("Widescreen")
+                            .with_trailing("1920 × 1080")
+                            .checked(true),
+                        Item::action("Standard").with_trailing("1440 × 1080"),
+                        Item::action("Square").with_trailing("1080 × 1080"),
+                    ],
+                ),
+                Item::submenu(
                     "Appearance",
                     vec![
                         Item::action("Light"),

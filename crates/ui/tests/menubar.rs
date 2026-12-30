@@ -104,6 +104,7 @@ fn the_builders_leave_each_others_fields_alone() {
     let full = Item::action("Save")
         .with_icon(ui::icons::glyph::Bell)
         .with_keystroke("⌘S")
+        .with_trailing("4 KB")
         .with_description("Write the file to disk")
         .with_tooltip("Write the file to disk, overwriting what is there")
         .checked(true)
@@ -113,6 +114,7 @@ fn the_builders_leave_each_others_fields_alone() {
         Item::Action {
             icon: Some(_),
             keystroke: Some(_),
+            trailing: Some(_),
             description: Some(_),
             tooltip: Some(_),
             checked: true,

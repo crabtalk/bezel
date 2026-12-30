@@ -11,6 +11,7 @@ use std::{
 use wry::WebViewExtMacOS;
 
 mod magnify;
+mod offscreen;
 mod presentation;
 mod scaler;
 
@@ -24,6 +25,8 @@ pub(crate) struct State {
     scaler: OnceCell<Retained<scaler::Scaler>>,
     /// The page's view in the window that shows it.
     native: RefCell<Option<(AnyWindowHandle, NativeView)>>,
+    /// The window that holds the page while it is off screen.
+    offscreen: RefCell<Option<offscreen::Offscreen>>,
 }
 
 impl Responder {
@@ -48,6 +51,7 @@ impl State {
             magnify: OnceCell::new(),
             scaler: OnceCell::new(),
             native: RefCell::new(None),
+            offscreen: RefCell::new(None),
         }
     }
 
@@ -63,6 +67,32 @@ impl State {
         let _ = self
             .magnify
             .set(magnify::Monitor::new(&page, reports.clone()));
+    }
+
+    /// Lays the page out at `viewport` in a window off screen, or with `None`
+    /// takes it out of that window.
+    pub(super) fn set_offscreen(&self, viewport: Option<gpui::Size<gpui::Pixels>>) {
+        let Some(scaler) = self.scaler.get() else {
+            return;
+        };
+        let mut offscreen = self.offscreen.borrow_mut();
+        let Some(viewport) = viewport else {
+            offscreen.take();
+            return;
+        };
+        if offscreen.is_none() {
+            // Dropping the handle takes the scaler out of the host's window.
+            self.native.borrow_mut().take();
+            *offscreen = offscreen::Offscreen::new(scaler);
+        }
+        scaler.set_viewport(Some(viewport));
+        if let Some(offscreen) = offscreen.as_ref() {
+            offscreen.resize(viewport);
+        }
+    }
+
+    pub(super) fn is_offscreen(&self) -> bool {
+        self.offscreen.borrow().is_some()
     }
 
     pub(super) fn watch_keys(&self, _window: &Window) {}
@@ -210,15 +240,18 @@ pub(super) fn pdf(view: &wry::WebView, width: f64, height: f64, done: crate::pag
     }
 }
 
-/// Takes a still of the page's visible rect, at the backing scale. `done`
-/// runs on the main thread.
+/// Takes a still of the page's visible rect, `width` device pixels wide or at
+/// the backing scale. `done` runs on the main thread.
 pub(super) fn capture(
     view: &wry::WebView,
+    width: Option<u32>,
     done: impl FnOnce(Option<Arc<RenderImage>>) + 'static,
 ) -> bool {
     use block2::RcBlock;
+    use objc2::MainThreadMarker;
     use objc2_app_kit::NSImage;
-    use objc2_foundation::NSError;
+    use objc2_foundation::{NSError, NSNumber};
+    use objc2_web_kit::WKSnapshotConfiguration;
 
     let done = Cell::new(Some(done));
     let block = RcBlock::new(move |picture: *mut NSImage, _: *mut NSError| {
@@ -228,11 +261,20 @@ pub(super) fn capture(
             done(still);
         }
     });
-    // SAFETY: called on the main thread. No configuration takes the visible
-    // rect.
+    let page = view.webview();
+    let configuration = width.and_then(|width| {
+        // WebKit takes the width in points, of the window the page is in.
+        let scale = page.window()?.backingScaleFactor();
+        // SAFETY: called on the main thread, as the marker checks.
+        let configuration = unsafe { WKSnapshotConfiguration::new(MainThreadMarker::new()?) };
+        let points = NSNumber::new_f64(f64::from(width) / scale);
+        unsafe { configuration.setSnapshotWidth(Some(&points)) };
+        Some(configuration)
+    });
+    // SAFETY: called on the main thread. No rect in the configuration, or no
+    // configuration, takes the visible one.
     unsafe {
-        view.webview()
-            .takeSnapshotWithConfiguration_completionHandler(None, &block);
+        page.takeSnapshotWithConfiguration_completionHandler(configuration.as_deref(), &block);
     }
     true
 }

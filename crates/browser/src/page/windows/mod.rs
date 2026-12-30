@@ -38,6 +38,7 @@ mod accelerator;
 mod capture;
 mod input;
 mod pointer;
+mod screenshot;
 
 pub(super) const BINDS_EDITS: bool = false;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(15);
@@ -235,10 +236,22 @@ impl State {
             if page.platform.epoch.load(std::sync::atomic::Ordering::Acquire) != epoch { return; }
             page.platform.starting.set(false);
             match result {
-                Ok(hosted) => { page.platform.hosted.replace(Some(hosted)); let _ = page.reports.try_send(Report::Built); }
+                Ok(hosted) => { page.platform.hosted.replace(Some(hosted)); page.lay_out_offscreen(); let _ = page.reports.try_send(Report::Built); }
                 Err(error) => { page.platform.fail(format!("WebView2 unavailable: {error:#}. Install the Microsoft WebView2 Runtime, then reload.")); }
             }
         }).detach();
+    }
+
+    /// Whether the page is built, asking for it in `window` where it is not.
+    fn host(&self, page: &Rc<Page>, window: &Window) -> bool {
+        if self.hosted.borrow().is_some() {
+            return true;
+        }
+        match Page::parent(window) {
+            Ok(parent) => self.request(page, parent),
+            Err(error) => self.fail(error),
+        }
+        false
     }
 
     fn reset(&self) {
@@ -582,28 +595,17 @@ impl Hosted {
         Ok(())
     }
 
-    fn configure(&mut self, page: &Page, bounds: Bounds<Pixels>, window: &Window) -> Result<()> {
-        let scale = window.scale_factor();
-        let viewport = page
-            .presentation
-            .get()
-            .map(|p| p.viewport)
-            .map_or_else(|| Viewport::try_from(bounds.size), Ok)?;
-        let width = (f32::from(viewport.width) * scale).ceil() as i32;
-        let height = (f32::from(viewport.height) * scale).ceil() as i32;
+    /// Shows the page at `size` device pixels, `scale` of them to a CSS pixel.
+    fn lay_out(
+        &self,
+        (left, top): (i32, i32),
+        (width, height): (i32, i32),
+        scale: f32,
+    ) -> Result<()> {
         ensure!(
             (1..=8192).contains(&width) && (1..=8192).contains(&height),
             "WebView2 viewport exceeds 8192 device pixels"
         );
-        let parent = Page::parent(window)?;
-        if parent != self.parent {
-            unsafe {
-                self.controller.SetParentWindow(parent)?;
-            }
-            self.parent = parent;
-        }
-        let left = (f32::from(bounds.origin.x) * scale).round() as i32;
-        let top = (f32::from(bounds.origin.y) * scale).round() as i32;
         unsafe {
             self.controller.SetBounds(RECT {
                 left,
@@ -622,6 +624,28 @@ impl Hosted {
             X: width as f32,
             Y: height as f32,
         })?;
+        Ok(())
+    }
+
+    fn configure(&mut self, page: &Page, bounds: Bounds<Pixels>, window: &Window) -> Result<()> {
+        let scale = window.scale_factor();
+        let viewport = page
+            .presentation
+            .get()
+            .map(|p| p.viewport)
+            .map_or_else(|| Viewport::try_from(bounds.size), Ok)?;
+        let width = (f32::from(viewport.width) * scale).ceil() as i32;
+        let height = (f32::from(viewport.height) * scale).ceil() as i32;
+        let parent = Page::parent(window)?;
+        if parent != self.parent {
+            unsafe {
+                self.controller.SetParentWindow(parent)?;
+            }
+            self.parent = parent;
+        }
+        let left = (f32::from(bounds.origin.x) * scale).round() as i32;
+        let top = (f32::from(bounds.origin.y) * scale).round() as i32;
+        self.lay_out((left, top), (width, height), scale)?;
         self.root.SetOffset(Vector3 {
             X: left as f32,
             Y: top as f32,
@@ -667,6 +691,10 @@ impl Present for State {
         window: &mut Window,
         _cx: &mut App,
     ) {
+        if page.offscreen.get() {
+            self.host(page, window);
+            return;
+        }
         if bounds.intersect(&window.content_mask().bounds).is_empty() {
             page.park();
             return;
@@ -674,11 +702,7 @@ impl Present for State {
         page.window.set(Some(Window::window_handle(window)));
         page.placed.set(Some(bounds));
         page.owner.set(owner);
-        if self.hosted.borrow().is_none() {
-            match Page::parent(window) {
-                Ok(parent) => self.request(page, parent),
-                Err(error) => self.fail(error),
-            };
+        if !self.host(page, window) {
             return;
         }
         let result = (|| -> Result<()> {
@@ -712,6 +736,52 @@ impl Page {
             _ => anyhow::bail!("WebView2 requires a Windows host"),
         }
     }
+
+    /// Keeps the page drawing at its viewport whether or not a window paints
+    /// it, building it where it is not; or parks it until one does. `false`
+    /// without a viewport to lay it out at.
+    pub(crate) fn set_offscreen(
+        this: &Rc<Self>,
+        offscreen: bool,
+        window: &mut Window,
+        _cx: &mut App,
+    ) -> bool {
+        if offscreen && this.presentation.get().is_none() {
+            return false;
+        }
+        if this.offscreen.replace(offscreen) && !offscreen {
+            this.park();
+        }
+        if offscreen {
+            this.window.set(Some(Window::window_handle(window)));
+            this.platform.host(this, window);
+        }
+        this.lay_out_offscreen();
+        true
+    }
+
+    /// Lays an off screen page out at the viewport, one device pixel to a CSS
+    /// pixel.
+    pub(crate) fn lay_out_offscreen(&self) {
+        let viewport = self.presentation.get().map(|shown| *shown.viewport);
+        let Some(size) = viewport.filter(|_| self.offscreen.get()) else {
+            return;
+        };
+        let mut hosted = self.platform.hosted.borrow_mut();
+        let Some(hosted) = hosted.as_mut() else {
+            return;
+        };
+        hosted.capture.take();
+        hosted.geometry = None;
+        let size = (
+            f32::from(size.width).ceil() as i32,
+            f32::from(size.height).ceil() as i32,
+        );
+        if let Err(error) = hosted.lay_out((0, 0), size, 1.) {
+            self.platform.fail(format!("{error:#}"));
+        }
+    }
+
     pub(crate) fn ready(&self) -> bool {
         self.platform.hosted.borrow().is_some()
     }
@@ -779,12 +849,13 @@ impl Page {
         }
     }
 
-    pub(crate) fn snapshot(&self, done: crate::page::SnapshotDone) {
+    pub(crate) fn snapshot(&self, _width: Option<u32>, done: crate::page::SnapshotDone) {
         let hosted = self.platform.hosted.borrow();
-        if let Some(capture) = hosted.as_ref().and_then(|hosted| hosted.capture.as_ref()) {
-            capture.snapshot(done, &self.platform.background);
-        } else {
-            done(Err("page has no completed frame".into()));
+        match hosted.as_ref() {
+            Some(hosted) if self.offscreen.get() || hosted.capture.is_some() => {
+                screenshot::take(&hosted.web, done, &self.platform.background)
+            }
+            _ => done(Err("page has not rendered".into())),
         }
     }
     pub(super) fn capture(&self) -> bool {
@@ -793,6 +864,9 @@ impl Page {
     pub(super) fn park(&self) {
         self.placed.set(None);
         self.give_keys();
+        if self.offscreen.get() {
+            return;
+        }
         if let Some(hosted) = self.platform.hosted.borrow_mut().as_mut() {
             hosted.capture.take();
             hosted.geometry = None;
@@ -961,10 +1035,10 @@ impl Page {
     pub(crate) fn edit(&self, _edit: Edit) {}
     #[cfg(feature = "inspector")]
     pub(crate) fn open_inspector(&self) {
-        if let Some(hosted) = self.platform.hosted.borrow().as_ref() {
-            if let Err(error) = unsafe { hosted.web.OpenDevToolsWindow() } {
-                self.platform.fail(error);
-            }
+        if let Some(hosted) = self.platform.hosted.borrow().as_ref()
+            && let Err(error) = unsafe { hosted.web.OpenDevToolsWindow() }
+        {
+            self.platform.fail(error);
         }
     }
 }

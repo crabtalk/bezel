@@ -73,6 +73,7 @@ objc2-foundation = { workspace = true, features = [
     "NSDate",
     "NSError",
     "NSGeometry",
+    "NSValue",
     "NSString",
     "NSUUID",
     "NSURL",
@@ -91,7 +92,9 @@ objc2-web-kit = { version = "0.3", default-features = false, features = [
 ] }
 
 [target.'cfg(target_os = "windows")'.dependencies]
+base64.workspace = true
 futures.workspace = true
+image = { workspace = true, features = ["png"] }
 windows-numerics.workspace = true
 webview2-com = "0.39"
 raw-window-handle.workspace = true
