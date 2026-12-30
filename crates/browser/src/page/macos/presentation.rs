@@ -33,7 +33,9 @@ impl Present for State {
             *native = Some((handle, view));
         }
         let (_, view) = native.as_ref()?;
-        view.set_accepts_mouse(crate::host::Surface::accepts_input(&**page));
+        let accepts = crate::host::Surface::accepts_input(&**page);
+        view.set_accepts_mouse(accepts);
+        scaler.set_accepts_mouse(accepts);
         scaler.set_viewport(
             page.presentation
                 .get()
