@@ -1,5 +1,23 @@
 [
   {
+    "version": "0.3.6",
+    "date": "2026-12-30",
+    "summary": "A web page can be drawn where no display shows it and pictured at any width, files dragged over a page that takes no mouse input reach the window behind it, and a menu row can end in text.",
+    "new": [
+      "`browser::WebView::set_offscreen(offscreen, window, cx)`: the page draws at its presentation's viewport where no display shows it, so scripts, snapshots and videos work whatever covers or hides the host's window. macOS and Windows.",
+      "`browser::WebView::snapshot_at(width, cx)`: a snapshot at a width in device pixels, whatever the window's scale.",
+      "`menu::Item::with_trailing(text)`: muted text at a menu row's right edge."
+    ],
+    "changed": [
+      "Breaking: `menu::Item::Action` has a `trailing` field. Code that builds the variant by hand sets it.",
+      "Depends on `bezel-gpui` 0.4.6. A rounded content mask keeps its corners through partial clips, and clips native views on macOS.",
+      "On Windows `browser::WebView::snapshot` pictures the page as its document stands at the call, not its last captured frame."
+    ],
+    "fixed": [
+      "On macOS, files dragged over a `browser::WebView` that takes no mouse input reach the drop targets behind it."
+    ]
+  },
+  {
     "version": "0.3.5",
     "date": "2026-12-29",
     "summary": "A dragged scrollbar redraws its own view alone, code is highlighted in the background as it is edited, Markdown pictures hold a bounded amount of memory, and a wide table scrolls before its columns crush.",
